@@ -1,0 +1,64 @@
+"use client";
+
+import Link from "next/link";
+import { Compass, Menu, MoveRight, X } from "lucide-react";
+import { useRef, useState } from "react";
+import styles from "./landing.module.css";
+
+export default function LandingNav() {
+  const [open, setOpen] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const close = () => setOpen(false);
+
+  return (
+    <div
+      className={styles.bar}
+      role="navigation"
+      aria-label="Main"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) close();
+      }}
+      onKeyDown={(event) => {
+        if (open && event.key === "Escape") {
+          close();
+          toggle.current?.focus();
+        }
+      }}
+    >
+      <Link
+        href="/dashboard"
+        aria-label="Meterline dashboard"
+        className={styles.logo}
+        onClick={close}
+      >
+        <Compass size={30} strokeWidth={1.55} />
+        <span>Meterline</span>
+      </Link>
+      <button
+        type="button"
+        className={styles.toggle}
+        ref={toggle}
+        aria-expanded={open}
+        aria-controls="landing-links"
+        aria-label={open ? "Close menu" : "Open menu"}
+        onClick={() => setOpen(!open)}
+      >
+        {open ? <X /> : <Menu />}
+      </button>
+      <div id="landing-links" className={styles.links} data-open={open}>
+        <a href="#how-it-works" onClick={close}>
+          How it works
+        </a>
+        <a href="#methodology" onClick={close}>
+          Methodology
+        </a>
+        <Link href="/reports" onClick={close}>
+          Reports
+        </Link>
+      </div>
+      <Link href="/analysis/new" className={styles.start} onClick={close}>
+        New analysis <MoveRight size={18} />
+      </Link>
+    </div>
+  );
+}
