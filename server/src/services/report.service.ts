@@ -11,6 +11,21 @@ export function reportUrl(publicId: string) {
     return new URL("/reports/" + publicId, env.CLIENT_URL).href;
 }
 
+// PostgREST details and messages can contain the entire rejected row.
+export function logReportFailure(operation: "save" | "retrieve", error: unknown) {
+    const failure = error as { code?: unknown; message?: unknown } | null;
+    const code = typeof failure?.code === "string" && /^(?:[A-Z0-9]{5}|PGRST\d{3})$/.test(failure.code)
+        ? failure.code : "unknown";
+    const reason = ["42703", "PGRST204", "42P01", "PGRST205"].includes(code)
+        ? "Missing table or column. Check schema.sql, phase8.sql and the PostgREST schema cache."
+        : code === "42501" ? "Check service_role grants and the server key."
+        : code.startsWith("23") ? "Database integrity constraint failed."
+        : error instanceof z.ZodError ? "Invalid public report identifier returned."
+        : /timeout|aborted/i.test(String(failure?.message)) ? "Database request timed out or was aborted."
+        : "Check Supabase connectivity and server credentials.";
+    console.error("Report storage failure", { operation, code, reason });
+}
+
 type Result = ReturnType<typeof analyze>;
 type Report = {
     id: string;

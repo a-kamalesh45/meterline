@@ -1,8 +1,6 @@
 import { z } from "zod";
 
-const base = (
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"
-).replace(/\/$/, "");
+export const apiOrigin = process.env.NEXT_PUBLIC_API_URL;
 
 export async function request<T>(
   path: string,
@@ -11,7 +9,7 @@ export async function request<T>(
 ) {
   let response: Response;
   try {
-    response = await fetch(base + "/api/" + path, {
+    response = await fetch(apiOrigin + "/api/" + path, {
       ...options,
       signal: AbortSignal.any([
         AbortSignal.timeout(20000),

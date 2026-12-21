@@ -1,18 +1,19 @@
 import { supabase } from "../config/supabase.js";
+import { logReportFailure } from "../services/report.service.js";
 
 async function testConnection() {
     const { error } = await supabase
         .from("reports")
-        .select("id")
-        .limit(1);
+        .select("id, public_id, request_id, workloads, preferences, results, assumptions, created_at, current_monthly_cost, optimized_monthly_cost, annual_savings")
+        .limit(0);
 
     if (error) {
-        console.error("Supabase connection failed:", error.message);
+        logReportFailure("retrieve", error);
         process.exitCode = 1;
         return;
     }
 
-    console.log("Supabase connected successfully");
+    console.log("Supabase reports columns are readable. Insert access was not tested.");
 }
 
 testConnection();

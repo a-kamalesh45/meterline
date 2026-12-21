@@ -16,7 +16,11 @@ export async function PublicReport({ id }: { id: string }) {
   const prefs = report.preferences;
   return (
     <>
-      <Title name="Saved report" sample={false}>
+      <Title
+        name="Saved report"
+        sample={false}
+        eyebrow="Public financial snapshot"
+      >
         <div className="flex flex-wrap gap-3">
           <ShareReport
             annual={report.combined.technical.annualSavings}

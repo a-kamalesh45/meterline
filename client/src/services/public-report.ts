@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { apiOrigin } from "./api";
 import { z } from "zod";
 import { combined, stage, totals } from "./analysis";
 import { workloadSchema } from "@/schemas/workload.schema";
@@ -65,10 +66,7 @@ const reportSchema = z.object({
 
 export const getPublicReport = cache(async (id: string) => {
   if (!z.uuidv4().safeParse(id).success) return null;
-  const base = (
-    process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"
-  ).replace(/\/$/, "");
-  const res = await fetch(base + "/api/reports/" + id, {
+  const res = await fetch(apiOrigin + "/api/reports/" + id, {
     cache: "no-store",
     signal: AbortSignal.timeout(8000),
   });

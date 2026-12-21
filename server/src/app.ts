@@ -7,7 +7,9 @@ import { api } from "./routes/api.routes.js";
 const app = express();
 if (env.TRUSTED_PROXIES?.length) app.set("trust proxy", env.TRUSTED_PROXIES);
 app.use(helmet());
-app.use(cors({ origin: env.CLIENT_URL }));
+app.use(cors({
+    origin: (origin, done) => done(null, !origin || origin === env.CLIENT_URL ? env.CLIENT_URL : false),
+}));
 app.use(express.json({ limit: "32kb" }));
 app.use("/api", api);
 app.use((_req, res) => {

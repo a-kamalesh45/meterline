@@ -48,7 +48,11 @@ export default function Page() {
   }, [attempt]);
   return (
     <>
-      <Title name="Sample analysis" sample={false} />
+      <Title
+        name="Sample analysis"
+        sample={false}
+        eyebrow="Illustrative sample · Not your account"
+      />
       <p className="mb-5">
         Example only · 20,000 support chats per month with 4,000 input and 350
         output tokens each. Half the prompt repeats. Try different settings

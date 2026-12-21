@@ -8,13 +8,18 @@ const proxy = z.union([z.ipv4(), z.ipv6(), z.cidrv4(), z.cidrv6()]).refine((valu
 
 const envSchema = z
     .object({
-        PORT: z.coerce.number().default(5000),
+        PORT: z.coerce.number().int().min(1).max(65535).default(5000),
         CLIENT_URL: z
             .url({ protocol: /^https?$/ })
             .refine((value) => {
                 const url = new URL(value);
                 return !url.username && !url.password && url.pathname === "/" && !url.search && !url.hash;
             })
+            .refine((value) => {
+                if (process.env.NODE_ENV !== "production") return true;
+                const url = new URL(value);
+                return url.protocol === "https:" && !/(^|\.)localhost\.?$|^127\.|^0\.0\.0\.0$|^\[::1\]$/.test(url.hostname);
+            }, "CLIENT_URL must be a public HTTPS origin in production.")
             .transform((value) => new URL(value).origin),
         RESEND_API_KEY: z
             .string()

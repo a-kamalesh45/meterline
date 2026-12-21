@@ -610,7 +610,7 @@ function WorkloadEditor() {
             placeholder="Our support team handles 100,000 conversations each month…"
           />
         </label>
-        <p className="my-4">
+        <p className="my-4" aria-live="polite">
           {description.length} / 4,000 · Extraction sends this text to OpenAI
           and replaces your saved workloads on success. Omit secrets and
           personal data.

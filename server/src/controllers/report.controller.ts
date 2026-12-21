@@ -1,6 +1,6 @@
 import type { RequestHandler } from "express";
 import { z } from "zod";
-import { getReport, publicSnapshot, reportUrl } from "../services/report.service.js";
+import { getReport, publicSnapshot, reportUrl, logReportFailure } from "../services/report.service.js";
 
 export const publicReport: RequestHandler = async (req, res) => {
     res.set({ "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow" });
@@ -12,7 +12,8 @@ export const publicReport: RequestHandler = async (req, res) => {
         const data = report && publicSnapshot(report);
         if (!data) return missing();
         return res.json({ success: true, data: { ...data, reportUrl: reportUrl(id.data.toLowerCase()) } });
-    } catch {
+    } catch (error) {
+        logReportFailure("retrieve", error);
         return res
             .status(503)
             .json({ success: false, error: { message: "Report temporarily unavailable." } });

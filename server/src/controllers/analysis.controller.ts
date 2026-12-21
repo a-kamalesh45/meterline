@@ -1,7 +1,7 @@
 import type { RequestHandler } from "express";
 import { randomUUID } from "node:crypto";
 import { analysisRequest } from "../schemas/report.schema.js";
-import { revision, saveReport, reportUrl } from "../services/report.service.js";
+import { revision, saveReport, reportUrl, logReportFailure } from "../services/report.service.js";
 import { analyze, listModels } from "../services/analysis.service.js";
 
 export const models: RequestHandler = (_req, res) => {
@@ -28,7 +28,8 @@ export const analysis: RequestHandler = async (req, res) => {
             try {
                 reportId = await saveReport(input, result, requestId, fingerprint);
                 if (!reportId) return conflict();
-            } catch {
+            } catch (error) {
+                logReportFailure("save", error);
                 // The write may have committed. Return the same retry key either way.
                 reportId = null;
             }
