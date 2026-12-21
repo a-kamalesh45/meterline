@@ -4,6 +4,7 @@ import { openai } from "../config/openai.js";
 import { outputLimit, reserve, settle } from "./intake-budget.js";
 import { extraction } from "../schemas/intake.schema.js";
 import { instructions } from "./intake.prompt.js";
+import type { ResponseOutputItem, ResponseOutputMessage } from "openai/resources/responses/responses";
 
 const format = zodTextFormat(extraction, "workload_drafts");
 export async function extract(description: string, signal: AbortSignal) {
@@ -30,7 +31,11 @@ export async function extract(description: string, signal: AbortSignal) {
     if (
         response.status !== "completed" ||
         response.output.some(
-            (item) => item.type === "message" && item.content.some((part) => part.type === "refusal"),
+            (item: ResponseOutputItem) =>
+                item.type === "message" &&
+                item.content.some(
+                    (part: ResponseOutputMessage["content"][number]) => part.type === "refusal",
+                ),
         )
     )
         throw new Error("Incomplete extraction");
