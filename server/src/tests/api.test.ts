@@ -33,6 +33,65 @@ async function post(value: unknown, status = 200) {
 }
 
 describe("Meterline HTTP API", () => {
+    it("recalculates the complete plan independently of the ranked switch list", async () => {
+        const request = { ...body, workloads: [{ ...line, averageInputTokens: 4000,
+            repeatedPrefixShare: 0.5, batchEligibleShare: 0.5 }] };
+        const { data } = await post(request);
+        expect(data.workloads[0].alternatives[0].modelId).toBe("openai/gpt-6.1-terra");
+        expect(data.workloads[0].combined.segments[0].modelId).toBe("openai/gpt-6-luna");
+        expect(data.combined.technical.monthlyCost).toBeCloseTo(0.2745, 10);
+        expect(data.combined.final.monthlyCost).toBeCloseTo(0.2196, 10);
+        expect(data.combined.final.annualSavings).toBeCloseTo(477.3648, 10);
+        const cold = await post({ ...request, cacheHitRate: 0 });
+        expect(cold.data.combined.final.monthlyCost).toBeCloseTo(0.30, 10);
+        const large = await post({ ...request, workloads: [{ ...request.workloads[0], requestsPerMonth: 100000 }] });
+        expect(large.data.combined.final.monthlySavings).toBeGreaterThan(1000);
+    });
+    it("routes each workload independently of ranking and other savings", async () => {
+        const request = { ...body, workloads: [line, { ...line, model: "gpt-6-luna" }] };
+        const { data } = await post(request);
+        expect(data.workloads[0].routing).toMatchObject({ routingShare: 0.2, routedRequests: 200 });
+        expect(data.workloads[1].routing).toMatchObject({ workloadIndex: 1, target: null });
+        const full = await post({ ...request, routingShare: 1 });
+        expect(full.data.workloads[0].routing.status).toBe("complete-switch");
+        expect(full.data.modelSwitchSavings).toEqual(data.modelSwitchSavings);
+        const ranked = await post({ ...request, mode: "quality-first" });
+        expect(ranked.data.workloads[0].routing).toEqual(data.workloads[0].routing);
+    });
+
+    it.each([-0.1, 1.01, "20", null])("rejects routing share %j", async routingShare => {
+        await post({ ...body, routingShare }, 400);
+    });
+    it("returns independent batch scenarios for multiple workloads", async () => {
+        const input = { ...line, averageInputTokens: 4000, repeatedPrefixShare: 0.5 };
+        const { data } = await post({ ...body, workloads: [input, { ...input, batchEligibleShare: 0.5 }] });
+        const [standard, partial] = data.workloads;
+        expect(standard.batch.estimate).toBeNull();
+        expect(partial.batch.estimate).toMatchObject({
+            monthlyCost: 30, monthlySavings: 10, annualSavings: 120
+        });
+        expect(partial.caching).toEqual(standard.caching);
+        expect(partial.alternatives).toEqual(standard.alternatives);
+        expect(data.baseline.monthlyCost).toBe(80);
+    });
+    it("returns separate caching scenarios without changing switch savings", async () => {
+        const request = { ...body, workloads: [
+            { ...line, averageInputTokens: 4000, repeatedPrefixShare: 0.5 }, line
+        ] };
+        const { data } = await post(request);
+        expect(data.workloads[0].caching.cacheHitRate).toBe(0.8);
+        expect(data.workloads[0].caching.estimate!.monthlySavings).toBeCloseTo(11.36);
+        expect(data.workloads[1].caching.applicable).toBe(false);
+        const cold = await post({ ...request, cacheHitRate: 0 });
+        expect(cold.data.workloads[0].caching.recommended).toBe(false);
+        expect(cold.data.modelSwitchSavings).toEqual(data.modelSwitchSavings);
+        const warm = await post({ ...request, cacheHitRate: 1 });
+        expect(warm.data.workloads[0].caching.estimate!.monthlySavings).toBeCloseTo(15.2);
+    });
+
+    it.each([-0.01, 1.01, null, "80"])("rejects cache hit rate %j", async cacheHitRate => {
+        await post({ ...body, cacheHitRate }, 400);
+    });
     it("serves health and the catalogue with configured CORS", async () => {
         const health = await fetch(url + "/health");
         expect(await health.json()).toMatchObject({data:{status:"ok"}});

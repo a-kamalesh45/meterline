@@ -115,7 +115,7 @@ main:has(.sheet) {
     500 clamp(80px, 8.1vw, 120px) / 1.01 var(--newsreader),
     Georgia,
     serif;
-  letter-spacing: -0.052em;
+  letter-spacing: -0.046em;
   margin-left: -0.045em;
 }
 .lead h1 span {
@@ -137,7 +137,7 @@ main:has(.sheet) {
   font-weight: 500;
 }
 .lead p {
-  max-width: min(37vw, 22em);
+  max-width: min(34vw, 22em);
   color: #35473e;
   font-size: clamp(18px, 1.4vw, 20px);
   line-height: 1.6;
@@ -163,7 +163,7 @@ main:has(.sheet) {
     background-color 0.3s;
 }
 .actions a:first-child {
-  border-radius: 50px;
+  border-radius: 8px;
   background: var(--deep);
   color: #fffaf0;
   padding: 16px 25px;
@@ -255,7 +255,7 @@ main:has(.sheet) {
 @media (max-aspect-ratio: 6/5), (max-width: 800px) {
   .hero {
     padding-top: calc(var(--height) + 6svh);
-    padding-bottom: min(77vw, 64svh);
+    padding-bottom: calc(min(85vw, 72svh) + 22px);
     min-height: 0;
   }
   .art {
@@ -318,14 +318,16 @@ main:has(.sheet) {
 }
 .links {
   display: flex;
+  white-space: nowrap;
   gap: clamp(26px, 3vw, 58px);
   text-shadow: 0 1px 5px var(--paper);
 }
 .start {
+  white-space: nowrap;
   justify-self: end;
   background: var(--deep);
   color: #fffaf0;
-  border-radius: 40px;
+  border-radius: 8px;
   padding: 12px 21px;
   gap: 16px;
 }
@@ -371,6 +373,7 @@ main:has(.sheet) {
   max-width: 64ch;
 }
 .method a {
+  white-space: nowrap;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -444,6 +447,12 @@ main:has(.sheet) {
   }
 }
 @media (max-width: 370px) {
+  .actions {
+    flex-wrap: wrap;
+  }
+  .bar {
+    padding-inline: 12px;
+  }
   .start svg {
     display: none;
   }

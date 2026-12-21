@@ -1,6 +1,11 @@
 import type { Report } from "@/types/report";
 import { money } from "@/lib/format";
-import { ArrowDownRight } from "lucide-react";
+import {
+  Wallet,
+  TrendingDown,
+  ArrowDownRight,
+  ChartColumn,
+} from "lucide-react";
 
 export function Overview({ report: r }: { report: Report }) {
   const step = Math.ceil(Math.max(...r.rows.map((row) => row[1])) / 2000) * 500;
@@ -11,18 +16,24 @@ export function Overview({ report: r }: { report: Report }) {
           ["Current monthly cost", r.current],
           ["Optimized monthly cost", r.optimized],
           ["Potential savings", r.saved],
-        ].map(([label, value], i) => (
-          <div key={label}>
-            <p>{label}</p>
-            <strong>{money(Number(value))}</strong>
-            {i === 2 && (
-              <span>
-                <ArrowDownRight size={16} />
-                {r.percent}
-              </span>
-            )}
-          </div>
-        ))}
+        ].map(([label, value], i) => {
+          const Icon = [Wallet, ChartColumn, TrendingDown][i];
+          return (
+            <div key={label}>
+              <p>
+                <Icon size={18} />
+                {label}
+              </p>
+              <strong>{money(Number(value))}</strong>
+              {i === 2 && (
+                <span>
+                  <ArrowDownRight size={16} />
+                  {r.percent}
+                </span>
+              )}
+            </div>
+          );
+        })}
       </div>
       <div className="chart">
         <div className="line">
@@ -33,6 +44,20 @@ export function Overview({ report: r }: { report: Report }) {
             <i />
             Optimized
           </div>
+        </div>
+        <div className="mobile-plot">
+          {r.rows.map(([name, a, b]) => (
+            <div key={name}>
+              <div className="line">
+                <b>{name}</b>
+                <span>
+                  {money(a)} → {money(b)}
+                </span>
+              </div>
+              <i style={{ width: (a * 25) / step + "%" }} />
+              <i style={{ width: (b * 25) / step + "%" }} />
+            </div>
+          ))}
         </div>
         <div className="plot">
           {[0, 1, 2, 3, 4].map((n) => (

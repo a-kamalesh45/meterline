@@ -11,7 +11,7 @@ export function Reports({ recent = false }: { recent?: boolean }) {
     <section className="panel">
       {recent && (
         <div className="line pad">
-          <h2>Recent reports</h2>
+          <h2>Recent sample reports</h2>
           <Link className="action" href="/reports">
             View all <ArrowRight size={15} />
           </Link>
@@ -19,7 +19,7 @@ export function Reports({ recent = false }: { recent?: boolean }) {
       )}
       {reports.length ? (
         <div className="overflow-x-auto">
-          <table>
+          <table className="reports-table">
             <thead>
               <tr>
                 {[
@@ -58,7 +58,9 @@ export function Reports({ recent = false }: { recent?: boolean }) {
           </table>
         </div>
       ) : (
-        <p className="pad">No reports yet.</p>
+        <p className="pad">
+          No sample reports available. Start an analysis with your own usage.
+        </p>
       )}
     </section>
   );
@@ -97,8 +99,10 @@ export function Details({ report: r }: { report: Report }) {
           <article className="panel pad" key={title}>
             <h3>{title}</h3>
             <p>{text}</p>
-            <h3>Quality considerations</h3>
-            <p>{quality}</p>
+            <details className="disclosure">
+              <summary>Quality considerations</summary>
+              <p>{quality}</p>
+            </details>
           </article>
         ))}
       </div>

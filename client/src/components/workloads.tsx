@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { extract, formValues, type Draft } from "@/services/intake";
 import { analyze, sessionKey } from "@/services/analysis";
 import {
   useForm,
@@ -87,17 +88,23 @@ const numbers = [
   [
     "batchEligibleShare",
     "Batch eligible (%)",
-    "Percentage of requests that can wait for asynchronous processing, from 0 to 100.",
+    "Percentage of requests that can wait up to 24 hours for asynchronous processing, from 0 to 100. Unfinished requests may expire.",
   ],
 ] as const;
 
 function Section({
+  expanded,
+  toggle,
+  draft,
   models,
   form,
   index,
   remove,
 }: {
   models: Catalogue;
+  draft?: Draft;
+  expanded: boolean;
+  toggle: () => void;
   form: UseFormReturn<Form>;
   index: number;
   remove?: () => void;
@@ -110,35 +117,65 @@ function Section({
     formState: { errors },
   } = form;
   const row = useWatch({ control, name: path });
+  const original = draft && formValues(draft);
+  function hint(key: keyof Workload) {
+    if (!draft) return;
+    const value = row?.[key];
+    if (value == null || value === "" || Number.isNaN(value))
+      return key !== "name" && <em>Missing · required</em>;
+    const source = draft[key];
+    if (source.provenance === "inferred" && original?.[key] === value)
+      return (
+        <small className="block mt-1">Inferred · {source.explanation}</small>
+      );
+  }
+  const selected = models.find((m) => m.id === row?.model);
   const providers = Object.fromEntries(
     models.map((m) => [m.provider, m.providerName]),
   );
   const err = errors.workloads?.[index];
   const numeric = numbers.map(([key, label, help], i) => (
-    <Field
-      key={key}
-      label={label}
-      help={help}
-      error={
-        err?.[key] &&
-        (i >= 3
-          ? "Enter a percentage from 0 to 100."
-          : i === 0
-            ? "Enter a positive safe integer."
-            : i === 1
-              ? "Enter a number above zero."
-              : "Enter zero or more.")
-      }
-    >
-      <input
-        type="number"
-        step="any"
-        placeholder={i >= 3 ? "0–100" : "Required"}
-        {...register(`${path}.${key}`, {
-          setValueAs: (v) => (v === "" ? NaN : Number(v)),
-        })}
-      />
-    </Field>
+    <div key={key}>
+      <Field
+        label={label}
+        help={help}
+        error={
+          err?.[key] &&
+          (i >= 3
+            ? "Enter a percentage from 0 to 100."
+            : i === 0
+              ? "Enter a positive safe integer."
+              : i === 1
+                ? "Enter a number above zero."
+                : "Enter zero or more.")
+        }
+      >
+        <input
+          type="number"
+          step="any"
+          placeholder={i >= 3 ? "0–100" : "Required"}
+          {...register(`${path}.${key}`, {
+            setValueAs: (v) => (v === "" ? NaN : Number(v)),
+          })}
+        />
+        {hint(key)}
+      </Field>
+      {i >= 3 && (
+        <input
+          aria-label={label + " slider"}
+          type="range"
+          min="0"
+          max="100"
+          value={Number.isFinite(row?.[key]) ? row[key] : 0}
+          onChange={(e) =>
+            setValue(`${path}.${key}`, e.target.valueAsNumber, {
+              shouldDirty: true,
+              shouldValidate: true,
+            })
+          }
+        />
+      )}
+    </div>
   ));
   return (
     <div className="panel relative">
@@ -152,57 +189,99 @@ function Section({
           <Trash2 size={17} />
         </button>
       )}
-      <details open>
-        <summary>
+      <details open={expanded} className="editor">
+        <summary
+          onClick={(event) => {
+            event.preventDefault();
+            toggle();
+          }}
+        >
           <ChevronDown size={18} />
-          {row?.name?.trim() || "Workload " + (index + 1)} <p>{row?.model}</p>
+          {row?.name?.trim() || "Workload " + (index + 1)}{" "}
+          <span className="caption">
+            {selected?.name}{" "}
+            {row?.requestsPerMonth > 0 &&
+              " · " +
+                row.requestsPerMonth.toLocaleString("en-US") +
+                " calls/mo"}
+          </span>
+          {err && <em>Check fields</em>}
         </summary>
         <div className="fields">
-          <Field label="Workload name (optional)" error={err?.name?.message}>
-            <input
-              placeholder="e.g. Support chat"
-              {...register(`${path}.name`, {
-                setValueAs: (v) => (v === "" ? undefined : v),
-              })}
-            />
-          </Field>
-          <div className="two">
-            <Field
-              label="Provider"
-              error={err?.provider && "Select a provider."}
-            >
-              <select
-                {...register(`${path}.provider`, {
-                  onChange: () => setValue(`${path}.model`, ""),
+          <h3>Model configuration</h3>
+          <div className="model-fields">
+            <Field label="Workload name (optional)" error={err?.name?.message}>
+              <input
+                placeholder="e.g. Support chat"
+                {...register(`${path}.name`, {
+                  setValueAs: (v) => (v === "" ? undefined : v),
                 })}
+              />
+              {hint("name")}
+            </Field>
+            <div className="two">
+              <Field
+                label="Provider"
+                error={err?.provider && "Select a provider."}
               >
-                <option value="">Select provider</option>
-                {options(providers)}
-              </select>
-            </Field>
-            <Field
-              label="Model"
-              error={err?.model && "Select a matching model."}
-            >
-              <select {...register(`${path}.model`)} disabled={!row?.provider}>
-                <option value="">Select model</option>
-                {models
-                  .filter((m) => m.provider === row?.provider)
-                  .map((m) => (
-                    <option value={m.id} key={m.id}>
-                      {m.name}
-                      {m.preview ? " (preview)" : ""}
-                    </option>
-                  ))}
-              </select>
-            </Field>
+                <select
+                  {...register(`${path}.provider`, {
+                    onChange: () => setValue(`${path}.model`, ""),
+                  })}
+                >
+                  <option value="">Select provider</option>
+                  {options(providers)}
+                </select>
+                {hint("provider")}
+              </Field>
+              <Field
+                label="Model"
+                error={err?.model && "Select a matching model."}
+              >
+                <select
+                  {...register(`${path}.model`)}
+                  disabled={!row?.provider}
+                >
+                  <option value="">Select model</option>
+                  {models
+                    .filter((m) => m.provider === row?.provider)
+                    .map((m) => (
+                      <option value={m.id} key={m.id}>
+                        {m.name}
+                        {m.preview ? " (preview)" : ""}
+                      </option>
+                    ))}
+                </select>
+                {hint("model")}
+              </Field>
+            </div>
           </div>
+          {selected && (
+            <details className="price">
+              <summary>
+                <ChevronDown size={15} />
+                Standard USD per million tokens · $
+                {selected.pricing.standard.input} input / $
+                {selected.pricing.standard.output} output
+              </summary>
+              <a
+                className="action"
+                href={selected.pricingSource}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Provider pricing ↗ · checked {selected.lastVerified}
+              </a>
+            </details>
+          )}
           {models.some((m) => m.id === row?.model && m.preview) && (
             <p role="status">
               Preview model. Stability and availability may change.
             </p>
           )}
+          <h3>Monthly usage</h3>
           <div className="three">{numeric.slice(0, 3)}</div>
+          <h3>Quality & optimization</h3>
           <div className="two">
             <Field
               label="Task type"
@@ -213,6 +292,7 @@ function Section({
                 <option value="">Select task</option>
                 {options(tasks)}
               </select>
+              {hint("taskType")}
             </Field>
             <Field
               label="Quality requirement"
@@ -223,9 +303,32 @@ function Section({
                 <option value="">Select quality</option>
                 {options(quality)}
               </select>
+              {hint("qualityRequirement")}
             </Field>
-            {numeric.slice(3)}
           </div>
+          <details
+            className="advanced"
+            open={
+              !!draft || !!err?.batchEligibleShare || !!err?.repeatedPrefixShare
+            }
+          >
+            <summary>
+              <ChevronDown size={16} /> Prompt reuse & batching{" "}
+              <span className="caption">
+                {Number.isFinite(row?.repeatedPrefixShare) &&
+                Number.isFinite(row?.batchEligibleShare)
+                  ? row.repeatedPrefixShare +
+                    "% · " +
+                    row.batchEligibleShare +
+                    "%"
+                  : "Required"}
+              </span>
+            </summary>
+            <p className="mb-4">
+              Use 0 for unique prompts or for requests that cannot wait.
+            </p>
+            <div className="two">{numeric.slice(3)}</div>
+          </details>
         </div>
       </details>
     </div>
@@ -233,12 +336,20 @@ function Section({
 }
 
 export default function Workloads() {
+  const [expanded, expand] = useState(0);
   const [natural, setNatural] = useState(false);
+  const [description, setDescription] = useState("");
+  const [extracting, setExtracting] = useState(false);
+  const [intakeError, setIntakeError] = useState("");
+  const [reviewed, setReviewed] = useState(false);
+  const [warnings, setWarnings] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [models, setModels] = useState<Catalogue>();
   const [failure, setFailure] = useState("");
   const [attempt, retry] = useState(0);
   const router = useRouter();
+  const active = useRef<AbortController | null>(null);
+  useEffect(() => () => active.current?.abort(), []);
   const busy = useRef(false);
   const form = useForm<Form>({
     resolver: zodResolver(formSchema(models ?? [])),
@@ -265,8 +376,9 @@ export default function Workloads() {
               Array.isArray(draft.workloads) &&
               draft.workloads.length > 0 &&
               draft.workloads.length <= 20
-            )
+            ) {
               reset(draft);
+            }
           }
         } catch {
           setError("Could not restore the saved draft.");
@@ -291,7 +403,35 @@ export default function Workloads() {
       },
     });
   }, [models, subscribe]);
+  async function runExtraction() {
+    setExtracting(true);
+    setIntakeError("");
+    try {
+      const controller = new AbortController();
+      active.current = controller;
+      const data = await extract(description, controller.signal);
+      if (controller.signal.aborted) return;
+      setReviewed(false);
+      setError("");
+      expand(0);
+      setWarnings(data.warnings);
+      reset({
+        allowProviderSwitch: form.getValues("allowProviderSwitch"),
+        workloads: data.workloads.map((intake) => ({
+          ...blank,
+          ...formValues(intake),
+          intake,
+        })),
+      });
+      setNatural(false);
+    } catch (e) {
+      setIntakeError(e instanceof Error ? e.message : "Extraction failed.");
+    } finally {
+      setExtracting(false);
+    }
+  }
   async function submit(values: Form) {
+    if (extracting || (needsReview && !reviewed)) return;
     if (busy.current) return;
     busy.current = true;
     setError("");
@@ -300,6 +440,7 @@ export default function Workloads() {
       mode: "balanced" as const,
       costWeight: 0.5,
       cacheHitRate: 0.8,
+      routingShare: 0.2,
       workloads: values.workloads.map((row) => ({
         ...row,
         repeatedPrefixShare: row.repeatedPrefixShare / 100,
@@ -307,7 +448,10 @@ export default function Workloads() {
       })),
     };
     try {
-      const result = await analyze(input);
+      const controller = new AbortController();
+      active.current = controller;
+      const result = await analyze(input, controller.signal);
+      if (controller.signal.aborted) return;
       sessionStorage.setItem(sessionKey, JSON.stringify({ input, result }));
       busy.current = false;
       router.push("/analysis/results");
@@ -320,32 +464,103 @@ export default function Workloads() {
     control: form.control,
     name: "workloads",
   });
+  const sources = fields.map(
+    (field) => (field as Workload & { intake?: Draft }).intake,
+  );
+  const rows = useWatch({ control: form.control, name: "workloads" });
+  const providers = [
+    ...new Set(
+      rows
+        .map(
+          (r) => models?.find((m) => m.provider === r.provider)?.providerName,
+        )
+        .filter(Boolean),
+    ),
+  ];
+  const requests = rows.reduce(
+    (sum, r) =>
+      sum +
+      (Number.isSafeInteger(r.requestsPerMonth) && r.requestsPerMonth > 0
+        ? r.requestsPerMonth
+        : 0),
+    0,
+  );
+  const needsReview = sources.some(Boolean);
   return (
     <>
       <div className="tabs">
-        {["Structured input", "Natural language"].map((label, i) => (
-          <button
-            key={label}
-            aria-pressed={natural === !!i}
-            onClick={() => setNatural(!!i)}
-          >
-            {label}
-          </button>
-        ))}
+        {["Enter workload manually", "Describe your workload"].map(
+          (label, i) => (
+            <button
+              key={label}
+              aria-pressed={natural === !!i}
+              disabled={extracting || form.formState.isSubmitting}
+              onClick={() => setNatural(!!i)}
+            >
+              {label}
+            </button>
+          ),
+        )}
       </div>
-      <section hidden={!natural} className="panel pad">
+      <section
+        hidden={!natural}
+        className="panel pad intake"
+        aria-busy={extracting}
+      >
+        <div className="line mb-4">
+          <h2>Start with a description</h2>
+          <div className="flex flex-wrap gap-2">
+            {["Support chat", "Document summaries"].map((label, i) => (
+              <button
+                key={label}
+                disabled={extracting}
+                onClick={() =>
+                  setDescription(
+                    i
+                      ? "We summarize 50k documents monthly using GPT-6.1 Terra. Each has 4000 input and 500 output tokens. 80% can wait a day. No shared prefix. Good enough quality."
+                      : "Our support chat uses OpenAI GPT-6.3 Astra for 100k requests per month, averaging 2000 input and 350 output tokens. Half the input is a shared prefix. All requests are real time. We need frontier quality.",
+                  )
+                }
+              >
+                Example · {label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <p className="mb-5">
+          Include the model, traffic, tokens per call and quality needs. You’ll
+          review each workload before analysis.
+        </p>
         <label>
           Describe your workloads
           <textarea
             rows={7}
+            value={description}
+            disabled={extracting}
+            maxLength={4000}
+            onChange={(event) => setDescription(event.target.value)}
             placeholder="Include provider, model, monthly volume, typical input and output lengths, and quality needs."
           />
         </label>
         <p className="my-4">
-          Automatic extraction is unavailable. Use structured input to validate
-          workloads.
+          {description.length} / 4,000 · Extraction sends this text to OpenAI
+          and replaces your saved workloads on success. Omit secrets and
+          personal data.
         </p>
-        <button disabled>Extract workloads</button>
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            className="primary"
+            onClick={runExtraction}
+            disabled={!description.trim() || extracting || !models}
+          >
+            {extracting ? "Extracting…" : "Extract workloads"}
+          </button>
+          {intakeError && <em role="alert">{intakeError}</em>}
+          {failure && <p role="alert">{failure}</p>}
+          <button disabled={extracting} onClick={() => setNatural(false)}>
+            Enter manually
+          </button>
+        </div>
       </section>
       {!models ? (
         !natural &&
@@ -362,41 +577,102 @@ export default function Workloads() {
             </button>
           </div>
         ) : (
-          <p role="status">Loading models...</p>
+          <p className="skeleton" role="status">
+            Loading models...
+          </p>
         ))
       ) : (
         <form
           hidden={natural}
+          className="workspace"
           noValidate
           onSubmit={(event) =>
             form.handleSubmit(submit, (errors) => {
-              document.querySelectorAll("form details").forEach((el, i) => {
-                if (errors.workloads?.[i]) el.setAttribute("open", "");
-              });
+              const first = fields.findIndex((_, i) => errors.workloads?.[i]);
+              if (first >= 0) {
+                expand(first);
+                requestAnimationFrame(
+                  () =>
+                    document
+                      .querySelectorAll(".editor")
+                      [first]?.scrollIntoView({ block: "start" }),
+                );
+              }
             })(event)
           }
         >
-          <div className="line mb-4">
-            <h2>Workloads</h2>
-            <p>{fields.length} of 20</p>
-          </div>
-          <fieldset disabled={form.formState.isSubmitting}>
-            {fields.map((field, index) => (
-              <Section
-                models={models}
-                key={field.id}
-                index={index}
-                form={form}
-                remove={
-                  fields.length > 1
-                    ? () => {
-                        remove(index);
-                      }
-                    : undefined
-                }
-              />
+          <div>
+            <div className="line mb-4">
+              <h2>Workloads</h2>
+              <p>{fields.length} of 20</p>
+            </div>
+            {needsReview && (
+              <p role="status" className="rate-line mb-4">
+                Draft ready for review. Check inferred values and complete the
+                missing fields.
+              </p>
+            )}
+            {warnings.map((message) => (
+              <p role="status" key={message}>
+                {message}
+              </p>
             ))}
-            <label className="flex items-center gap-2 mb-5">
+            <fieldset
+              disabled={form.formState.isSubmitting}
+              onChange={() => setReviewed(false)}
+            >
+              {fields.map((field, index) => (
+                <Section
+                  expanded={expanded === index}
+                  toggle={() => expand(expanded === index ? -1 : index)}
+                  models={models}
+                  draft={sources[index]}
+                  key={field.id}
+                  index={index}
+                  form={form}
+                  remove={
+                    fields.length > 1
+                      ? () => {
+                          remove(index);
+                          expand(Math.max(0, index - 1));
+                          setReviewed(false);
+                        }
+                      : undefined
+                  }
+                />
+              ))}
+
+              <button
+                type="button"
+                disabled={fields.length >= 20 || form.formState.isSubmitting}
+                onClick={() => {
+                  expand(fields.length);
+                  append({ ...blank } as Workload, { shouldFocus: false });
+                  requestAnimationFrame(
+                    () =>
+                      document
+                        .querySelector(".editor[open]")
+                        ?.scrollIntoView({ block: "nearest" }),
+                  );
+                  setReviewed(false);
+                }}
+              >
+                <Plus size={16} />
+                Add workload
+              </button>
+            </fieldset>
+          </div>
+          <section className="panel pad review">
+            <h2>Analysis overview</h2>
+            <dl>
+              <dt>Workloads</dt>
+              <dd>{fields.length}</dd>
+              <dt>Providers</dt>
+              <dd>{providers.join(", ") || "—"}</dd>
+              <dt>Monthly requests</dt>
+              <dd>{requests.toLocaleString("en-US")}</dd>
+            </dl>
+            <label className="check">
               <input
                 style={{ width: "auto", margin: 0 }}
                 type="checkbox"
@@ -404,33 +680,37 @@ export default function Workloads() {
               />{" "}
               Allow switching providers
             </label>
-          </fieldset>
-          <div className="line">
-            <button
-              type="button"
-              disabled={fields.length >= 20 || form.formState.isSubmitting}
-              onClick={() => {
-                append({ ...blank } as Workload);
-              }}
-            >
-              <Plus size={16} />
-              Add workload
-            </button>
+            <p className="mb-5 mt-1">
+              Compare eligible models across providers.
+            </p>
+
+            {needsReview && (
+              <label className="flex items-center gap-2 mb-5">
+                <input
+                  type="checkbox"
+                  style={{ width: "auto", margin: 0 }}
+                  checked={reviewed}
+                  onChange={(e) => setReviewed(e.target.checked)}
+                />
+                I reviewed the extracted workloads and checked the inferred
+                values.
+              </label>
+            )}
+
             <button
               type="submit"
-              disabled={form.formState.isSubmitting}
+              disabled={
+                form.formState.isSubmitting || (needsReview && !reviewed)
+              }
               className="primary"
             >
               {form.formState.isSubmitting
                 ? "Analyzing..."
                 : "Analyze workloads"}
             </button>
-          </div>
-          {error && <em role="alert">{error}</em>}
-          <p className="mt-4">
-            Structured drafts are saved in this browser. Model switching and
-            prompt caching are estimated separately.
-          </p>
+            {error && <em role="alert">{error}</em>}
+            <p className="mt-4">Drafts are saved in this browser.</p>
+          </section>
         </form>
       )}
     </>

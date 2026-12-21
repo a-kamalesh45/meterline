@@ -1,8 +1,11 @@
 import type { AnalysisRequest } from "../schemas/analysis.schema.js";
 import { findModelById, getAllModels } from "./catalogue.service.js";
-import { prepareRecommendations } from "./cost-engine/recommendations.js";
+import { prepareCandidatePools, rankPool } from "./cost-engine/recommendations.js";
+import { analyzeRouting } from "./cost-engine/routing.js";
 import { fitsContext } from "./cost-engine/eligibility.js";
 import { analyzeCaching } from "./cost-engine/caching.js";
+import { analyzeBatch } from "./cost-engine/batch.js";
+import { aggregatePlans, combinedPlan } from "./cost-engine/combined.js";
 
 const providerNames = {
     openai: "OpenAI", anthropic: "Anthropic", google: "Google",
@@ -23,9 +26,10 @@ export function listModels() {
     }));
 }
 
-export function analyze({ workloads, allowProviderSwitch, mode, costWeight, cacheHitRate }: AnalysisRequest) {
-    const rank = prepareRecommendations(workloads, allowProviderSwitch);
-    const lines = rank({ mode, costWeight }).map((line, index) => {
+export function analyze({ workloads, allowProviderSwitch, mode, costWeight, cacheHitRate, routingShare }: AnalysisRequest) {
+    const pools = prepareCandidatePools(workloads, allowProviderSwitch);
+    const lines = pools.map((pool, index) => {
+        const line = rankPool(pool, { mode, costWeight });
         const model = findModelById(line.baseline.modelId)!;
         const input = workloads[index];
         const warnings: string[] = [];
@@ -34,12 +38,17 @@ export function analyze({ workloads, allowProviderSwitch, mode, costWeight, cach
             warnings.push("Current model token limits are exceeded or unverified. Baseline is a cost estimate only.");
         }
         const caching = analyzeCaching(input, model, cacheHitRate);
-        return { ...line, warnings, qualityTier: model.quality[input.taskType], caching };
+        const batch = analyzeBatch(input, model);
+        const routing = analyzeRouting(input, pool, index, routingShare);
+        const combined = combinedPlan(input, model, line.baseline.monthlyCost, allowProviderSwitch, routingShare, cacheHitRate);
+        return { ...line, warnings, qualityTier: model.quality[input.taskType], caching, batch, routing, combined };
     });
+    const monthlyCost = lines.reduce((sum, line) => sum + line.baseline.monthlyCost, 0);
     return {
         currency: "USD",
+        combined: aggregatePlans(lines.map(line => line.combined), monthlyCost),
         baseline: {
-            monthlyCost: lines.reduce((sum, line) => sum + line.baseline.monthlyCost, 0),
+            monthlyCost,
             annualCost: lines.reduce((sum, line) => sum + line.baseline.annualCost, 0)
         },
         modelSwitchSavings: {
@@ -49,8 +58,9 @@ export function analyze({ workloads, allowProviderSwitch, mode, costWeight, cach
         assumptions: [
             "USD list prices at peak rates. Average input length determines long-context pricing.",
             "Model switching assumes unchanged token usage. Quality tiers are estimates.",
-            "Current-model caching is separate from model switching. Do not add these savings.",
-            "Batching, routing and committed capacity are not calculated."
+            "Routing, batch processing, caching and model switching are standalone estimates. Do not add their savings.",
+            "Routed segments inherit the same batch and prefix shares. Each model has its own independent cache.",
+            "The hypothetical 20% Meterline discount applies to remaining token costs only. Availability and stacking are assumed, not verified contract terms."
         ],
         workloads: lines
     };

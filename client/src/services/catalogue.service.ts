@@ -8,6 +8,11 @@ const catalogue = z.array(
     name: z.string(),
     provider: z.string(),
     providerName: z.string(),
+    pricing: z.object({
+      standard: z.object({ input: z.number(), output: z.number() }),
+    }),
+    pricingSource: z.url(),
+    lastVerified: z.string(),
     preview: z.boolean(),
   }),
 );

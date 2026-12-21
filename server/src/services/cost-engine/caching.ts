@@ -58,7 +58,7 @@ export function analyzeCaching(
     }
 
     const unverified = "Cache pricing or miss billing is unverified.";
-    if (!validPrice(cache.read) || cache.mode === "unspecified" ||
+    if (!validPrice(cache.read) || !["implicit", "explicit", "both"].includes(cache.mode) ||
         (storage !== null && !validPrice(storage))) return skip(unverified);
 
     // A stored shared object is not recreated for each unsuccessful lookup.
@@ -88,12 +88,16 @@ export function analyzeCaching(
     const monthlyCachedInputCost = tokenCost(monthlyHitTokens, read);
     const monthlyMissCost = tokenCost(monthlyMissTokens, miss);
     const monthlyStorageCost = storage === null ? 0 : eligiblePrefixTokens / 1_000_000 * storage * STORAGE_HOURS;
-    const monthlyCost = monthlyNonCacheableCost + monthlyCachedInputCost + monthlyMissCost +
+    // Avoid a spurious saving from splitting a single unchanged input charge.
+    const unchangedInput = (monthlyHitTokens === 0 || read === effectivePrices.input) &&
+        (monthlyMissTokens === 0 || miss === effectivePrices.input);
+    const monthlyCost = unchangedInput ? originalMonthlyCost + monthlyStorageCost :
+        monthlyNonCacheableCost + monthlyCachedInputCost + monthlyMissCost +
         monthlyStorageCost + monthlyOutputCost;
     if (!Number.isFinite(monthlyCost)) throw new RangeError("Baseline calculation exceeds the finite numeric range");
 
     const monthlySavings = originalMonthlyCost - monthlyCost;
-    const recommended = monthlySavings > 0 && (cacheHitRate > 0 || miss < effectivePrices.input);
+    const recommended = monthlySavings > 0;
     return {
         ...base, applicable: true, recommended,
         reason: recommended ? "Caching reduces estimated spending on this model." :

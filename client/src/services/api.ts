@@ -11,7 +11,13 @@ export async function request<T>(
 ) {
   let response: Response;
   try {
-    response = await fetch(base + "/api/" + path, options);
+    response = await fetch(base + "/api/" + path, {
+      ...options,
+      signal: AbortSignal.any([
+        AbortSignal.timeout(20000),
+        ...(options.signal ? [options.signal] : []),
+      ]),
+    });
   } catch {
     throw new Error(
       "Cannot reach Meterline. Check your connection and API URL.",

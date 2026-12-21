@@ -2,12 +2,21 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useRef } from "react";
-import { LayoutDashboard, FileText, SquarePlus, Menu, X } from "lucide-react";
+import {
+  LayoutDashboard,
+  FileText,
+  SquarePlus,
+  Menu,
+  X,
+  Compass,
+  ChartNoAxesCombined,
+} from "lucide-react";
 
 const links = [
   ["/dashboard", "Dashboard", LayoutDashboard],
   ["/analysis/new", "New analysis", SquarePlus],
-  ["/reports", "Reports", FileText],
+  ["/analysis/sample", "Sample analysis", ChartNoAxesCombined],
+  ["/reports", "Sample reports", FileText],
 ] as const;
 export default function Navigation() {
   const path = usePathname();
@@ -15,13 +24,8 @@ export default function Navigation() {
   if (path === "/") return null;
   const brand = (
     <Link href="/" className="brand" onClick={() => drawer.current?.close()}>
-      <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden>
-        <path
-          fill="#92ebc6"
-          d="M0 26 8 6h6L6 26zm10 0L18 6h6l-8 20zm10 0 6-15 6 15z"
-        />
-      </svg>
-      Meterline
+      <Compass size={30} strokeWidth={1.5} />
+      <span>Meterline</span>
     </Link>
   );
   const nav = (
@@ -31,11 +35,9 @@ export default function Navigation() {
           href={href}
           key={href}
           aria-current={
-            (
-              href === "/dashboard"
-                ? path === href
-                : path.startsWith(href.split("/new")[0])
-            )
+            href === path ||
+            (href === "/reports" && path.startsWith("/reports/")) ||
+            (href === "/analysis/new" && path === "/analysis/results")
               ? "page"
               : undefined
           }
@@ -59,7 +61,9 @@ export default function Navigation() {
               fill="none"
               stroke="#69bba5"
               strokeWidth=".8"
-              d={`M-5 ${55 + i * 6} C75 ${260 + i * 3} 134 ${-100 + i * 8} 230 ${58 + i * 6}`}
+              d={`M-5 ${55 + i * 6} C75 ${260 + i * 3} 134 ${
+                -100 + i * 8
+              } 230 ${58 + i * 6}`}
             />
           ))}
         </svg>
@@ -86,4 +90,3 @@ export default function Navigation() {
     </>
   );
 }
-

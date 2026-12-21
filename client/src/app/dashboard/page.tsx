@@ -8,6 +8,7 @@ export default function Dashboard() {
   return (
     <>
       <Title name="Dashboard" />
+      <p className="mb-6">Explore an example portfolio. Your analyses stay in the current browser tab and are not added to these reports.</p>
       {latest && (
         <>
           <div className="line mb-3">

@@ -27,6 +27,7 @@ export default function LandingNav() {
     >
       <Link
         href="/dashboard"
+        prefetch={false}
         aria-label="Meterline dashboard"
         className={styles.logo}
         onClick={close}
@@ -52,11 +53,16 @@ export default function LandingNav() {
         <a href="#methodology" onClick={close}>
           Methodology
         </a>
-        <Link href="/reports" onClick={close}>
-          Reports
+        <Link href="/reports" onClick={close} prefetch={false}>
+          Sample reports
         </Link>
       </div>
-      <Link href="/analysis/new" className={styles.start} onClick={close}>
+      <Link
+        href="/analysis/new"
+        className={styles.start}
+        onClick={close}
+        prefetch={false}
+      >
         New analysis <MoveRight size={18} />
       </Link>
     </div>

@@ -145,6 +145,104 @@ long-context rules fail the estimate. If the token-price product overflows, the
 engine divides tokens by one million first. Non-finite totals raise an error
 instead of returning a partial estimate.
 
+## Phase 3 — standalone prompt caching
+
+POST /api/analysis accepts an optional numeric `cacheHitRate` from 0 to 1. Each
+workload returns a separate `caching` scenario on the current model. Never add
+these savings to the alternative-model savings. No cache is created.
+
+### Decisions and limitations
+
+1. The default hit rate is 80%. It is an adjustable estimate, not measured traffic.
+   100% represents an idealized warm cache. Actual reuse depends on traffic patterns,
+   exact prefix matches, TTL, eviction and provider behavior. Automatic caching may
+   already reduce the bill, so incremental savings may be lower.
+2. Estimate eligibility using average input tokens per request. Multiply by the
+   repeated prefix share, floor to complete documented blocks (otherwise whole
+   tokens), then enforce the catalogue minimum. This cannot capture the actual
+   distribution of request sizes or provider-selected breakpoints.
+3. Choose the shortest documented write lifetime. This minimizes retention in
+   the scenario but does not predict the hit rate. For OpenAI and Anthropic the
+   scenario marks only the eligible prefix for writing. Misses on that prefix
+   pay the total write price once, without adding the ordinary input rate.
+   Automatic Gemini 4 and Mistral misses use normal input rates in this snapshot.
+4. Where separate storage applies, assume one shared prefix continuously stored
+   for 730 hours. This is a simplified estimate, not a cache lifecycle simulation.
+   Storage does not guarantee hits. A missed read does not recreate the stored
+   object. No separate creation or renewal schedule is verified in the current
+   catalogue. A storage model with write charges requires verified lifecycle
+   rules before it can be recommended.
+5. Skip unsupported or unverified rates, modes and eligibility conditions.
+   Flash-Lite's storage rate is known but its minimum is unknown. DeepSeek and
+   the Together models with read prices also lack verified minima. The storage
+   test supplies a synthetic minimum only in the test. No unknown rate is priced
+   as free. Reverify the announced Gemini changes before using later pricing.
+
+### Monthly calculation
+
+Let N be requests, I average input tokens, P eligible prefix tokens per request,
+and h estimated hit rate. Use USD per million tokens and the same peak and
+long-context rules as the baseline, with the catalogue's distinct read and
+write multipliers where applicable.
+
+- Eligible tokens = N × P. Hits = N × P × h. Misses = N × P × (1 − h).
+- Non-cacheable tokens = N × I − N × P.
+- Input cost = (non-cacheable tokens × input rate + hits × read rate + misses × applicable miss rate) / 1,000,000.
+- Separate storage cost, when applicable = P / 1,000,000 × hourly storage rate × 730.
+- Total = input cost + storage cost + unchanged baseline output cost.
+- Monthly savings = baseline − total. Annual savings = monthly savings × 12.
+  Percentage = 100 × monthly savings / baseline, or zero for a zero baseline.
+  Only positive savings qualify. Negative differences are diagnostics, never recommendations.
+
+For 1,000 Astra requests with 4,000 input and 200 output tokens, a 50% repeated
+prefix and 80% hit rate give $16 ordinary input, $0.64 reads, $4 writes and
+$8 output. The monthly estimate falls from $40 to $28.64, saving $11.36 per
+month or $136.32 per year. At zero hits, the same writes bring the total to
+$44, so caching is not recommended.
+
+## Phase 4 — standalone batch processing
+
+The existing `batchEligibleShare` is the fraction of a workload that can wait
+up to 24 hours. This scenario moves all of that fraction to batch processing.
+It assumes equal average input and output lengths for both groups. Interactive
+traffic should stay on standard processing. No jobs are submitted. Do not add
+these estimates to model switching or caching savings.
+
+### Timing evidence checked 2026-12-21
+
+The engine requires a documented processing window or timeout within 24 hours.
+Expiry bounds the wait but does not guarantee successful completion. Estimates
+assume successful processing and exclude retries. Actual delays, queue limits,
+file sizes and throughput vary by provider.
+
+| Provider | Treatment |
+|---|---|
+| [OpenAI](https://developers.openai.com/api/docs/guides/batch) | Use the 24-hour window. Unfinished work can expire. |
+| [Anthropic](https://platform.claude.com/docs/en/build-with-claude/batch-processing) | Use the 24-hour expiry. Some messages may remain unfinished. |
+| [Mistral](https://docs.mistral.ai/resources/faq) | Use the default 24-hour timeout. Longer custom timeouts are outside this estimate. |
+| [Google](https://ai.google.dev/gemini-api/docs/batch-api) | The 24-hour turnaround is a target. Withhold a recommendation. |
+| [Together AI](https://docs.together.ai/docs/inference/batch/overview) | Jobs may exceed the best-effort window. The listed models also have no price reduction. |
+| [DeepSeek](https://api-docs.deepseek.com/quick_start/pricing) | No verified batch rates in the catalogue. |
+
+### Calculation
+
+For N monthly requests and share s, the proposed batch volume is N × s and
+standard volume is N × (1 − s). Keep fractional volumes. In each group multiply
+its volume by the average input and output tokens per request separately.
+
+- Group cost = (input tokens × group input price + output tokens × group output price) / 1,000,000 USD.
+- Use the two catalogue rate pairs directly. Apply the documented OpenAI and Haiku long-context multipliers to both modes only above the per-request threshold.
+- Original monthly cost uses standard rates for all requests. Scenario cost = standard group cost + batch group cost.
+- Monthly savings = original − scenario. Annual savings = monthly savings × 12. Percentage = monthly savings / original × 100, or zero for a zero baseline.
+
+Only positive savings on compatible workloads are recommended. A missing estimate
+indicates no declared traffic, missing rates or unverified compatibility.
+Proposed volumes in those cases describe user intent only.
+
+For 1,000 Astra requests averaging 1,000 input and 200 output tokens, a 25%
+share gives 750 standard requests ($12) and 250 batch requests ($2). The
+total falls from $16 to $14, saving $2 per month or $24 per year (12.5%).
+
 ## Limitations for the cost engine
 
 - The current workload schema gives average input/output tokens, repeated-prefix share and batch eligibility. It does not provide actual cache hits, cache writes, time-of-day volume, or the distribution of prompt lengths. Real savings depend on those values.

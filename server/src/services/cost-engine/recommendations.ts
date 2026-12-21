@@ -46,22 +46,27 @@ function estimateCandidates(workload: Workload, baseline: WorkloadBaseline, allo
 }
 
 // Keep the full cheaper pool private so slider changes never reprice or rank a previous top three.
-export function prepareRecommendations(workloads: readonly Workload[], allowProviderSwitch: boolean) {
+export function prepareCandidatePools(workloads: readonly Workload[], allowProviderSwitch: boolean) {
     if (typeof allowProviderSwitch !== "boolean") throw new TypeError("Choose whether to allow provider switching");
     const baseline = calculateBaseline(workloads);
-    const pools = baseline.workloads.map((line, index) =>
-        estimateCandidates(workloads[index], line, allowProviderSwitch)
-    );
+    return baseline.workloads.map((line, index) => ({
+        baseline: line,
+        candidates: estimateCandidates(workloads[index], line, allowProviderSwitch)
+    }));
+}
 
-    return function rank(options: RankingOptions): WorkloadRecommendations[] {
-        return baseline.workloads.map((line, index) => {
-            const alternatives = rankCandidates(pools[index], options);
-            return {
-                baseline: structuredClone(line),
-                alternatives,
-                reason: alternatives.length ? "Cheaper eligible alternatives found." :
-                    "Keep the current model. No cheaper model meets the provider, quality and token constraints."
-            };
-        });
+export function rankPool(pool: { baseline: WorkloadBaseline; candidates: Candidate[] },
+    options: RankingOptions): WorkloadRecommendations {
+    const alternatives = rankCandidates(pool.candidates, options);
+    return {
+        baseline: structuredClone(pool.baseline),
+        alternatives,
+        reason: alternatives.length ? "Cheaper eligible alternatives found." :
+            "Keep the current model. No cheaper model meets the provider, quality and token constraints."
     };
+}
+
+export function prepareRecommendations(workloads: readonly Workload[], allowProviderSwitch: boolean) {
+    const pools = prepareCandidatePools(workloads, allowProviderSwitch);
+    return (options: RankingOptions) => pools.map(pool => rankPool(pool, options));
 }

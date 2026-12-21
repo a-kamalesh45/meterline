@@ -6,6 +6,10 @@ import "./globals.css";
 const geist = localFont({
   src: "../../node_modules/next/dist/next-devtools/server/font/geist-latin.woff2",
 });
+const editorial = localFont({
+  src: "./fonts/newsreader.woff2",
+  variable: "--editorial",
+});
 export const metadata = {
   title: "Meterline | LLM cost analysis",
   description: "Review and compare monthly workload costs.",
@@ -18,7 +22,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body className={geist.className}>
+      <body className={geist.className + " " + editorial.variable}>
         <Suspense>
           <Navigation />
         </Suspense>
