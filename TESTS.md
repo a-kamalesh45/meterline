@@ -9,20 +9,33 @@ npm run lint --prefix client
 npm run lint --prefix server
 npm run typecheck --prefix client
 npm run typecheck --prefix server
-cd server
-npm test
+npm test --prefix server
 ```
 
-## Verification status
+## Verification record
 
-The last recorded full server run passed **158 tests across 11 files**. Server type checking and compilation also passed at that point. The later changes to normalization, field-level validation and sanitized logging have not been rerun. No current frontend build, lint result, browser run or passing CI run is claimed here.
-
-| Earlier check | Result and scope |
+| Check | Recorded outcome |
 | --- | --- |
-| Live Gemini with isolated PostgreSQL | A 503 retry succeeded. A synthetic 2k monthly request description produced 2,000 and the test ledger settled. |
-| Isolated SQL migration | Preserved example history and holds, enforced a smaller caller cap, accepted exactly $100 and rejected excess. |
-| Hosted Supabase path | Last recorded higher-cap attempt returned `LEDGER_UNAVAILABLE`. Confirm migration and settings before retrying. |
-| Later invalid draft | No field path survived in the initial log. A diagnostic change awaits manual verification. |
+| GitHub Actions on `aee3eba` | Passed. CI checks both packages and runs the 14 focused server cases. |
+| Frontend and backend on Vercel | Both deployments passed on the demonstrated revision. |
+| Full server regression suite | 158 tests passed across 11 files during the earlier CI repair, before the final Helmet change. |
+| Live Gemini with isolated PostgreSQL | A synthetic 2k monthly request description returned 2,000 after a 503 retry. The ledger settled. |
+| Isolated budget migration | Example history and holds survived. A smaller caller cap and the $100 boundary were enforced. |
+
+The deployment result does not establish browser automation coverage or email delivery. The live extraction check used an isolated ledger.
+
+## Manual demonstration
+
+The three-workload run produced these monthly estimates. Values retain the demonstrated precision.
+
+| Calculation | USD |
+| --- | ---: |
+| Baseline | $308.50 |
+| Technical plan | $295.825 |
+| Technical savings, $308.50 minus $295.825 | $12.675 |
+| Hypothetical commitment, $295.825 × 0.8 in this example | $236.66 |
+
+The commitment scenario is separate from the technical savings. The [single-workload example](README.md#try-the-calculation) gives exact inputs for a reproducible baseline.
 
 ## Eight original assignment scenarios
 
@@ -71,13 +84,13 @@ npm run build --prefix server
 npm run build --prefix client
 ```
 
-## Manual verification still needed
+## Optional integration checks
 
 1. With a test Supabase project migrated, compare the [README baseline](README.md#try-the-calculation) with structured input. Check a saved snapshot in another browser. Verify generic labels and absence of contact data.
 2. From `server`, `npx tsx src/tests/check-gemini.ts` makes a real request and uses ledger capacity. It expects 2,000 monthly requests. Use a test project and synthetic inputs. This check alone does not exercise browser CORS.
 3. Exercise a missing field, a blank explanation, an unsupported enum, a numeric string and a mismatched provider in controlled fixtures. Confirm invalid drafts are rejected, safe paths appear in logs and the editor remains usable.
-4. Verify email only with a controlled recipient. Distinguish saved lead, accepted send and inbox delivery. See [deployment checks](DEPLOYMENT.md).
+4. Verify email only with a controlled recipient. Distinguish saved lead, accepted send and inbox delivery. See [email handling](ARCHITECTURE.md#snapshots-and-contact-requests).
 
 ## GitHub Actions
 
-[CI](.github/workflows/ci.yml) runs on every push to `main` and pull request targeting `main`. A single Ubuntu job installs both lockfiles with Node.js 22, lints and type-checks both packages, then runs the two focused server files. A failed command fails the job. No deployment or production secrets are configured. Open **Actions → CI** and check the run for the submitted commit.
+[CI](.github/workflows/ci.yml) runs on every push to `main` and pull request targeting `main`. A single Ubuntu job installs both lockfiles with Node.js 22, lints and type-checks both packages, then runs the two focused server files. A failed command fails the job. The workflow runs without production credentials. The full regression suite and browser check are separate commands.

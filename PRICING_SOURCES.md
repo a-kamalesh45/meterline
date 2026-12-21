@@ -1,8 +1,8 @@
 # Pricing sources — research snapshot
 
-Research date: 2026-12-20. Verify the rates against the official pages again during the submission week. All token rates are USD per million billable text tokens, unless noted. Standard rates are uncached and exclude optional tools, speed tiers, taxes, regional surcharges and discounts negotiated by customers. Model categories are approved catalogue proposals, separate from task-specific quality.
+Research date: 2026-12-20. All token rates are USD per million billable text tokens, unless noted. Standard rates are uncached and exclude optional tools, speed tiers, taxes, regional surcharges and discounts negotiated by customers. Catalogue categories describe lineup position. Task suitability is rated separately.
 
-This snapshot comes from prior documentation research. The linked prices have not been checked against invoices or refreshed during submission preparation. Use [models.ts](server/src/data/models.ts) for the rates actually loaded by the [cost engine](server/src/services/cost-engine) and [batch policies](server/src/data/batch-policies.ts) for compatibility. The Gemini API used for text entry has [separate accounting](PROMPTS.md). Its live diagnostics do not validate this catalogue.
+All 21 rows below match the catalogue snapshot for standard, cached and batch token rates. They represent published rates and can differ from actual invoices. Use [models.ts](server/src/data/models.ts) for the rates actually loaded by the [cost engine](server/src/services/cost-engine) and [batch policies](server/src/data/batch-policies.ts) for compatibility. The Gemini API used for text entry has [separate accounting](PROMPTS.md). Its live diagnostics do not validate this catalogue.
 
 ## Standard and batch prices
 
@@ -100,7 +100,7 @@ Peak windows: 01:00–04:00 and 06:00–10:00 UTC on weekdays, excluding Chinese
 - The selected text models are not in the documented batch discount list. Their batch rates are therefore set equal to standard rates, resulting in zero batch discount.
 - Batch caching behavior and model-specific minimum cacheable prefix were not established. Qwen3.5 9B does not have a listed cache rate.
 
-## Phase 1 baseline cost
+## Baseline cost
 
 Baseline cost is an estimated undiscounted list-price expenditure, not an actual invoice.
 Use `calculateWorkloadBaseline` for one workload or `calculateBaseline` for 1–20.
@@ -145,7 +145,7 @@ long-context rules fail the estimate. If the token-price product overflows, the
 engine divides tokens by one million first. Non-finite totals raise an error
 instead of returning a partial estimate.
 
-## Phase 3 — standalone prompt caching
+## Prompt caching
 
 POST /api/analysis accepts an optional numeric `cacheHitRate` from 0 to 1. Each
 workload returns a separate `caching` scenario on the current model. Never add
@@ -200,7 +200,7 @@ $8 output. The monthly estimate falls from $40 to $28.64, saving $11.36 per
 month or $136.32 per year. At zero hits, the same writes bring the total to
 $44, so caching is not recommended.
 
-## Phase 4 — standalone batch processing
+## Batch processing
 
 The existing `batchEligibleShare` is the fraction of a workload that can wait
 up to 24 hours. This scenario moves all of that fraction to batch processing.
@@ -248,4 +248,4 @@ total falls from $16 to $14, saving $2 per month or $24 per year (12.5%).
 - The current workload schema gives average input/output tokens, repeated-prefix share and batch eligibility. It does not provide actual cache hits, cache writes, time-of-day volume, or the distribution of prompt lengths. Real savings depend on those values.
 - Standard prices are a baseline estimate. Automatic caching may already lower a customer's actual bill.
 - Future effective prices, regional/speed tier pricing, storage, long-context thresholds and off-peak traffic need explicit handling. Do not silently apply unverified discounts or combine incompatible levers.
-- The category labels are model lineup proposals. Task ratings and explicit unknowns are documented in [MODEL_TIERS.md](MODEL_TIERS.md).
+- Category labels describe model positioning. Task ratings and explicit unknowns are documented in [MODEL_TIERS.md](MODEL_TIERS.md).

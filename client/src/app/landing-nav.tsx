@@ -26,9 +26,9 @@ export default function LandingNav() {
       }}
     >
       <Link
-        href="/dashboard"
+        href="/"
         prefetch={false}
-        aria-label="Meterline dashboard"
+        aria-label="Meterline home"
         className={styles.logo}
         onClick={close}
       >

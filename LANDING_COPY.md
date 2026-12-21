@@ -1,6 +1,6 @@
 # Landing page copy
 
-The following is the copy from the [current landing page](client/src/app/page.tsx). The intended reader is an engineer or founder deciding where to investigate model spend.
+The [landing page](client/src/app/page.tsx) gives developers a choice between entering their own usage and exploring a sample.
 
 ## Hero
 
@@ -15,18 +15,25 @@ Find lower-cost models and see how caching and routing could reduce your monthly
 
 ## Feature descriptions
 
-**Map your usage**  
+**Map your usage**
+
 Describe up to 20 workloads or enter request volumes and token counts manually.
 
-**Compare models**  
+**Compare models**
+
 Rank eligible models by cost or quality. Route simpler requests to smaller models.
 
-**See the full plan**  
+**See the full plan**
+
 Combine caching and batch pricing without counting savings twice. Explore committed capacity separately.
 
 ## Methodology
 
 We use published USD token rates. Check the source and verification date beside each model in the workload editor. Your contract and regional rates may differ.
+
+Task-specific tiers reflect public evidence. Basic covers simple tasks, good covers everyday use and frontier indicates leading performance. Unrated models are excluded from alternatives. Validate quality on your own examples.
+
+Estimates are free. Only description extraction uses an LLM. The cost engine calculates every plan from your reviewed inputs. Saved reports can be viewed by anyone with the link. Workload names and contact details stay private.
 
 ## Positioning notes
 

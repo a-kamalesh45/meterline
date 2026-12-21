@@ -27,17 +27,34 @@ export default function Page() {
   return (
     <>
       <Title name="Analysis results" sample={false}>
-        <Link className="primary" href="/analysis/new">
-          Edit workloads
-        </Link>
+        {snapshot && (
+          <Link className="primary" href="/analysis/new">
+            Edit workloads
+          </Link>
+        )}
       </Title>
       {snapshot ? (
         <Results key={revision} initial={snapshot} />
+      ) : snapshot === null ? (
+        <section className="panel pad empty" role="status">
+          <h2>No active analysis</h2>
+          <p>
+            Results appear here after you submit workloads, and they are kept
+            only for this browser tab. Start a new analysis, or look at an
+            example first.
+          </p>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+            <Link className="primary" href="/analysis/new">
+              Start a new analysis
+            </Link>
+            <Link className="action" href="/analysis/sample">
+              Explore the sample analysis →
+            </Link>
+          </div>
+        </section>
       ) : (
-        <p role="status" className={snapshot === undefined ? "skeleton" : ""}>
-          {snapshot === null
-            ? "Submit a workload to see your analysis."
-            : "Loading analysis…"}
+        <p role="status" className="skeleton">
+          Loading analysis…
         </p>
       )}
     </>

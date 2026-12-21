@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { Mail, X } from "lucide-react";
 import { ShareReport } from "./share-report";
 import { analyze, type Snapshot } from "@/services/analysis";
@@ -196,9 +197,9 @@ export function ReportActions({ snapshot, disabled, onSaved }: Props) {
           </>
         )}
         {result.reportId && (
-          <a className="action" href={"/reports/" + result.reportId}>
+          <Link className="action" href={"/reports/" + result.reportId}>
             View report →
-          </a>
+          </Link>
         )}
       </div>
       {error && !inDialog && <em role="alert">{error}</em>}

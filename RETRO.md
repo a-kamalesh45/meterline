@@ -1,24 +1,22 @@
 # Retrospective
 
-## What held up
+I found the assignment late and had about two and a half days to build Meterline. Starting with one bill I could calculate by hand helped me decide what to keep when time was tight.
 
-The most useful fixture was an $80 monthly bill. It exposed a case where adding individual savings produced $127.52. Keeping intermediate costs in the result made the error explainable and gave the tests a stronger check than a rounded total.
+## What worked
 
-The separation between drafting and analysis also paid off. When OpenAI credits ran out, replacing extraction left the optimizer's OpenAI rows and the calculation path intact. The structured form remained a way to demonstrate the core product during provider outages.
+An $80 fixture showed that adding individual opportunities could produce $127.52 of savings. Showing the cost after each change made it possible to explain the overlap. That was also useful in the three-workload demo, where technical savings were only $12.675 a month. A migration could easily cost more than that.
 
-## What I underestimated
+Keeping the model call in the editor paid off when OpenAI credits ran out. I could change the extractor without changing how the optimizer prices an OpenAI workload. Structured entry also gives the user a way forward during an outage.
 
-A 503 in the UI covered several different failure paths. A minimal prompt reproduced provider overload, but a later attempt exposed an incompatible schema. A valid JSON document could still fail local rules. I should have logged safe field paths and failure stages from the first implementation.
+## What took longer than expected
 
-The ledger protects the budget by retaining ambiguous reservations. During repeated failures that also consumed the available allowance without evidence of equivalent charges. Raising the test ceiling gave more room for diagnostics. It did not solve reconciliation.
+Provider overload, schema rejection and local validation errors looked similar from the browser. I added field-level diagnostics late. The original invalid draft could have been easier to understand if I had logged the stage and field path from the start.
 
-The two-and-a-half-day window left less time for customer evidence and deployed verification. The sample reports demonstrate the interaction. They cannot establish whether a team would change an integration or pay for the advice.
+The ledger intentionally keeps uncertain reservations. A few slow requests can leave less budget for the next person even when the provider charge is unknown. Increasing the test ceiling gave me room to investigate, but the underlying trade-off remains.
 
-## What I would do next
+## What I would improve
 
-1. Confirm hosted migrations and record one browser run against the deployed revision. Include a saved report opened independently and a structured fallback after a failed extraction.
-2. Add fixtures for missing keys, blank explanations, mixed-case enums, invalid numeric strings and inconsistent provider/model pairs. Check both rejection and sanitized diagnostics.
-3. Compare a redacted invoice with a baseline over the same time period. Inspect differences caused by cache hits, context thresholds and contract prices before recommending a switch.
-4. Ask an engineer to evaluate the proposed replacement on representative prompts. Record quality regressions and migration effort alongside estimated savings.
-
-I would prioritize the first two before expanding the catalogue. A reviewer needs to reproduce a result and understand a failure more than they need another model choice.
+1. Show a comparison against a redacted invoice for the same period. Look at contract prices, cache hits and the distribution of context lengths before recommending a switch.
+2. Add a small task evaluation alongside each candidate. An estimated quality tier cannot tell me whether a cheaper model handles a particular support policy correctly.
+3. Give operators a way to reconcile uncertain holds with provider records. Keep an audit trail and avoid releasing a hold just because it is old.
+4. Watch developers recreate their own spend without coaching. The informal demos with friends are a starting point. They do not establish demand or willingness to pay.

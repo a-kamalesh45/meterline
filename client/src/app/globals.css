@@ -495,3 +495,18 @@ body:has(dialog[open]) {
     break-inside: avoid;
   }
 }
+.open-report {
+  max-width: 640px;
+  margin-bottom: var(--space);
+}
+.open-report > div {
+  align-items: flex-end;
+  display: flex;
+  gap: 16px;
+}
+.open-report em {
+  display: block;
+  margin-top: 6px;
+  font-style: normal;
+  font-size: var(--secondary);
+}

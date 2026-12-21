@@ -14,7 +14,15 @@ Manual analysis runs the cost engine without an LLM call. Text entry uses Gemini
 
 For cached prompt tokens, replace the uncached rate for that portion with $0.025 per million. Actual token counts depend on catalogue size, schema and workload count. The default $0.286720 hold covers the entire input context and configured output allowance. It is a reservation, not the typical cost of a request. A $100 internal test cap does not grant $100 of Gemini credits.
 
-## Hypothetical monthly plan
+## Committed capacity as a possible business
+
+A team with predictable usage might accept a minimum commitment in exchange for lower token rates. Meterline could help size that commitment and negotiate capacity. The [planner](server/src/services/cost-engine/combined.ts) illustrates a 20% reduction on remaining token charges after technical changes. Storage stays at full cost. There is no live purchasing integration or guaranteed provider agreement.
+
+In the three-workload demo, the technical plan saved $12.675 a month. The hypothetical commitment reduced the remaining $295.825 to $236.66, an additional $59.165 for the customer. Neither amount is revenue for Meterline.
+
+For example, assume a customer has $10,000 of qualifying monthly token spend after optimization. If a supplier offered 25% off and Meterline passed on 20%, the customer would pay $8,000 and the capacity would cost $7,500. The potential gross spread would be $500 before unused capacity, support and payment costs. If demand falls below the commitment, that spread could disappear. These are illustrative terms only.
+
+## Alternative subscription scenario
 
 Assume 25 paying teams at $19 each, 100 successful extractions per team, a $0.50 email and variable infrastructure allowance per team, and $50 of shared monthly hosting and database expense. The allowances are estimates chosen for sensitivity analysis. No actual Vercel, Supabase or Resend bill is available.
 

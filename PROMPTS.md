@@ -38,9 +38,15 @@ Each key is required even when the inner value is unknown. A missing value uses 
 
 Gemini rejected the full set of generated constraints as too complex. The provider schema omits selected number, length and array bounds. Local Zod validation retains them and checks relationships across fields. The parser trims strings, normalizes case for provenance and selected enums, converts blank missing values to null and treats blank non-inferred explanations as null. It does not invent absent fields or convert numeric strings. Invalid drafts log up to ten field paths and safe diagnostics.
 
+## Handling incomplete output
+
+The SDK makes one attempt per call. The service retries only explicit HTTP 503 responses, at most twice. Delays start at 500 ms and 1,000 ms plus up to 249 ms of jitter. A retry is skipped if the wait would reach 12 seconds elapsed. All attempts share a reservation and the 15-second server deadline. The browser uses an 18-second timeout.
+
+The service settles reported usage before accepting the draft. Missing or inconsistent usage leaves the reservation in place. A missing candidate, a finish reason other than `STOP` or empty text fails extraction. Invalid JSON fails during parsing. A valid JSON object that violates Zod fails validation. These failures return a safe 503 response and leave structured entry available. A server timeout returns 504 and an empty workload list returns 422. Provider quota exhaustion returns 503 with `PROVIDER_QUOTA`. A local request limit returns 429.
+
 ## Development prompts
 
-These are excerpts from the developer's instructions to Codex, separate from application input. The complete early build transcript was not supplied.
+These are excerpts from the developer's instructions to Codex, separate from application input.
 
 - "Replace the OpenAI API with the Google Gemini API for Meterline's manual workload extraction feature."
 - "Log the original Gemini API error, verify API credentials and model availability, and test a minimal API request followed by structured JSON extraction."
@@ -51,8 +57,8 @@ The [build log](BUILD_LOG.md) explains which outcomes were verified and which re
 
 ## Deployment and recovery
 
-Apply schema.sql, intake.sql and phase11.sql in that order for intake. Apply intake-budget-100.sql after phase11.sql before using a test allowance above $5. See [deployment and verification](DEPLOYMENT.md) for the complete migration order including reports and email. The server uses a dedicated Gemini Developer API key, no tools, up to two retries for HTTP 503 only and a 15-second deadline covering reservation, extraction and settlement. The separate IP check has a 2.5-second deadline. INTAKE_MAX_LENGTH can lower the existing 4,000-character ceiling. The editor counts up to 4,000 characters and preserves the text after errors.
+Follow the [database setup](README.md#database-setup) before enabling intake. Use a dedicated Gemini key and avoid sensitive descriptions on the free tier. The 15-second deadline covers reservation, generation and settlement. The separate IP check has a 2.5-second deadline. INTAKE_MAX_LENGTH can lower the existing 4,000-character ceiling. The editor counts up to 4,000 characters and preserves the text after errors.
 
 The [stable Gemini 3.1 Flash-Lite model](https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-lite) supports structured JSON. Only gemini-3.1-flash-lite is priced for intake. The ledger uses [standard paid text rates](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.1-flash-lite) even on the free tier, at $0.25 input, $0.025 cached input and $1.50 output per million tokens. The default reservation covers 1,048,576 input and 16,384 output tokens including minimal thinking, totaling $0.286720. Integer nanodollar arithmetic rounds up once to microdollars. Never reuse the analysis catalogue for intake billing.
 
-Rate and budget failures leave the previous form available. For truncated extractions or timeouts try fewer workloads. For persistent failures verify the migrations, server role, model, rates and IP settings. Never release a reservation based on age. The previous settlement procedure is retired.
+Rate and budget failures leave the previous form available. For truncated extractions or timeouts try fewer workloads. For persistent failures verify the migrations, server role, model, rates and IP settings. Never release a reservation based on age. Use the [operating notes](ARCHITECTURE.md#operating-the-api) to distinguish counter, budget and provider failures.

@@ -11,7 +11,7 @@ I discovered the assignment late and worked for about 2.5 days of the six availa
 | `146e928`, `17e85ec`, `e960c4b` | TypeScript import settings, Vercel build and Express entry point | Local execution and deployment used different module-loading paths. |
 | `f6cb778`, `f9955ef` | OpenAI callback types and import changes | These patches document the old integration. The provider was subsequently replaced. |
 | `fdab772` | Google SDK, structured extraction, usage accounting, test cap migration and diagnostics | Distinguish provider overload, invalid schema, invalid draft and ledger failure. |
+| `3e5c7e0` | Fixed TypeScript inference in the draft validator, restored Rolldown platform dependencies and updated Actions | The concrete workload shape preserves field paths and clean installs can start Vitest. |
+| `aee3eba` | Restored Helmet loading through Node's `createRequire` | The demonstrated revision passed GitHub CI and both Vercel deployments. |
 
-## Handoff
-
-The [build log](BUILD_LOG.md) records the reasoning behind these changes. The [test record](TESTS.md) distinguishes earlier passing runs from the unverified final draft-handling change. Hosted database migration status, the deployed commit and public URLs still need confirmation.
+[Build decisions](BUILD_LOG.md) · [Verification scope](TESTS.md)

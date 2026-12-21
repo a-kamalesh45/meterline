@@ -14,7 +14,19 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
-  const report = await getPublicReport(id).catch(() => null);
+  let report;
+  try {
+    report = await getPublicReport(id);
+  } catch {
+    // The API is temporarily unreachable: serve the generic, uncached card.
+    report = undefined;
+  }
+  // Invalid or unknown IDs are not reports and have no preview image.
+  if (report === null)
+    return new Response("Not found", {
+      status: 404,
+      headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" },
+    });
   const plan = report?.combined.technical;
   const title = plan ? money(plan.annualSavings) : "Meterline";
   return new ImageResponse(

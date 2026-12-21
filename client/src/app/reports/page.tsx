@@ -1,3 +1,4 @@
+import { OpenReport } from "@/components/open-report";
 import { Reports } from "@/components/reports";
 import { Title } from "@/components/title";
 export default function Page() {
@@ -6,12 +7,13 @@ export default function Page() {
       <Title
         name="Reports"
         sample={false}
-        eyebrow="Illustrative and saved reports"
+        eyebrow="Sample reports and saved links"
       />
       <p className="mb-6">
-        Explore these examples or open a saved analysis using its shareable
-        link.
+        Sample reports use demonstration data. A saved report is one you created
+        from your own analysis, and it opens only through its shareable link.
       </p>
+      <OpenReport />
       <Reports />
     </>
   );

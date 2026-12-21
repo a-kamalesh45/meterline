@@ -21,6 +21,12 @@ Bring one workload and leave with a shortlist of changes worth testing. A spread
 | Technical content | Compare a delay-tolerant batch queue with an interactive workload using the same model. | Readers who change an assumption and compare the result |
 | Report sharing | Invite the recipient to check assumptions before scheduling an evaluation. Explain link visibility. | Recipients who identify a concrete next experiment |
 
+## What happens after the report
+
+A developer can send the public link to the person approving a change. Model names, volumes and costs remain visible, so use a sanitized example when those details are sensitive. Saving a report by email gives the team a way to return to the calculation.
+
+The [report actions](client/src/components/report-actions.tsx) depend on technical monthly savings. Above $1,000 a team can request a call about committed capacity. Below $50 it can register price-drop interest instead of spending engineering time on a small migration. The API records that request. It does not monitor prices or send automated alerts. Count the three intents separately when evaluating interest.
+
 ## Decision rule
 
 For an initial proposed cohort of five walkthroughs, ask whether at least three participants can reproduce a baseline and name a change they would test without coaching. If they struggle with inputs, simplify the workflow before buying traffic. If they distrust quality tiers, prioritize task evaluation evidence. Only explore paid recurring reports after someone asks to repeat the exercise.

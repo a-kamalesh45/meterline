@@ -19,6 +19,20 @@ export async function generateMetadata({
     robots: { index: false, follow: false },
     referrer: "no-referrer",
   };
+  const sample = getReport(id);
+  if (sample)
+    return {
+      ...privacy,
+      title: sample.name + " · Sample report | Meterline",
+      description:
+        "Illustrative sample report with demonstration data, not a real account. Estimated monthly savings: " +
+        new Intl.NumberFormat("en-US", {
+          style: "currency",
+          currency: "USD",
+          maximumFractionDigits: 0,
+        }).format(sample.saved) +
+        ".",
+    };
   const report = await getPublicReport(id).catch(() => null);
   if (!report) return privacy;
   const plan = report.combined.technical;

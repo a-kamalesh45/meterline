@@ -1,27 +1,21 @@
-# Customer conversations
+# Informal product feedback
 
-**Evidence status** No interview notes, customer messages, testimonials or verified feedback were supplied for this submission. The sample workloads, developer debugging sessions and AI-generated examples are excluded. The number of conversations conducted outside the repository is unknown.
+I demonstrated Meterline to friends. These were informal peer walkthroughs. They do not establish customer demand or willingness to pay.
 
-## Author input required
+## Walkthrough 1 — Computer Science Student, IIT Kharagpur
 
-If conversations took place, add one copy of the following record per conversation using your original notes. If none took place, state that directly before submission. Do not include private contact details, customer prompts or unredacted invoices.
+- **Participant background** — Computer Science student at IIT Kharagpur with a technical understanding of software development.
+- **Initial reaction** — Appreciated the product idea and its potential to solve a relevant problem for developers and businesses using LLMs.
+- **Suggestions** — Improve the frontend, particularly how cost estimates, recommendations and savings are presented to users.
+- **Problems noticed** — The interface was not sufficiently intuitive. The presentation of information could be improved to make the results easier to understand.
+- **What I learned** — Having a technically sound cost engine is not enough. Users should be able to understand the recommendations without spending significant time interpreting the data.
+- **Potential product improvements** — Improve visual hierarchy, simplify the results presentation and make the most important insights more prominent.
 
-| Field | To be completed by the author |
-| --- | --- |
-| Date, channel and participant role | [Actual date, format and anonymized role] |
-| Current workflow | [How the participant checks spend today] |
-| Concrete problem | [Recent incident and impact, in their terms] |
-| What they tried | [Task observed, where they paused and what they did next] |
-| Evidence | [Paraphrased feedback or an exact quote with permission] |
-| Effect on product | [Decision made, change declined or open question] |
-| Follow-up | [Agreed next step, if any] |
+## Walkthrough 2 — Web Development Intern at a Startup
 
-## Proposed interview guide
-
-- How did you investigate the last unexpected increase in your model bill?
-- Which usage numbers could you retrieve without asking another team?
-- Can you reproduce one workload in Meterline without sharing sensitive text?
-- Which recommendation would you reject first, and what evidence would change your mind?
-- Who would approve a model switch and what would they need to see?
-
-These questions are a plan for future conversations. They are not interview findings.
+- **Participant background** — Web development intern at a startup with practical experience in software development.
+- **Initial reaction** — Appreciated the visual design and overall product concept. Expressed hypothetical willingness to purchase such a solution if running a startup.
+- **Suggestions** — Conduct more extensive research into available LLMs and expand the supported model catalogue.
+- **Problems noticed** — The scope of model coverage could be broader to accommodate different workloads and business requirements.
+- **What I learned** — The product has potential commercial appeal, but the depth of model coverage and reliability of recommendations are important factors in building customer trust.
+- **Potential product improvements** — Expand the model catalogue, strengthen benchmark research and establish a process for regularly updating pricing and model information.

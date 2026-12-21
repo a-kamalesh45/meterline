@@ -15,7 +15,7 @@ export function Reports({ recent = false }: { recent?: boolean }) {
             View all →
           </Link>
         ) : (
-          <p>Monthly estimates · USD</p>
+          <p>Demonstration data · Monthly estimates · USD</p>
         )}
       </div>
       <div className="journal">

@@ -8,3 +8,6 @@ coverage/
 .vercel/
 *.pem
 *.key
+# Demo video generation
+demo-video/
+docs/
