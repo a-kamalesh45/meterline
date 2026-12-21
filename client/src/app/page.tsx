@@ -1,3 +1,6 @@
+import { getReports } from "@/services/reports";
+import { money } from "@/lib/format";
+import { SplitBar } from "@/components/overview";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, MoveRight } from "lucide-react";
@@ -18,27 +21,25 @@ const display = localFont({
 const features = [
   [
     "/analysis/new",
-    "01",
     "Map your usage",
     "Describe up to 20 workloads or enter request volumes and token counts manually.",
   ],
   [
     "/analysis/sample",
-    "02",
     "Compare models",
     "Rank eligible models by cost or quality. Route simpler requests to smaller models.",
   ],
   [
     "#methodology",
-    "03",
     "See the full plan",
     "Combine caching and batch pricing without counting savings twice. Explore committed capacity separately.",
   ],
 ];
 
 export default function Landing() {
+  const sample = getReports()[0];
   return (
-    <div className={[styles.sheet, display.variable].join(" ")}>
+    <div className={["landing", styles.sheet, display.variable].join(" ")}>
       <Motion />
       <LandingNav />
       <section className={styles.hero}>
@@ -65,8 +66,8 @@ export default function Landing() {
             </span>
           </h1>
           <p>
-            Find lower-cost models and see how caching and routing could
-            reduce your monthly AI bill. Start for free.
+            Find lower-cost models and see how caching and routing could reduce
+            your monthly AI bill. Start for free.
           </p>
           <div className={styles.actions}>
             <Link href="/analysis/new" prefetch={false}>
@@ -83,10 +84,26 @@ export default function Landing() {
         className={styles.key}
         aria-label="Explore Meterline"
       >
-        {features.map(([href, number, title, description]) => (
+        {sample && (
+          <div className={styles.example}>
+            <p>Sample portfolio · {sample.rows.length} workloads</p>
+            <h2>
+              {money(sample.saved)} <i>potential monthly savings</i>
+            </h2>
+            <SplitBar current={sample.current} optimized={sample.optimized} />
+            <p>
+              {money(sample.current)} current → {money(sample.optimized)}{" "}
+              optimized
+            </p>
+            <Link href={"/reports/" + sample.id}>
+              Read the sample report ↗
+            </Link>
+          </div>
+        )}
+        {features.map(([href, title, description]) => (
           <Link href={href} key={href} prefetch={false}>
             <h2>
-              <strong>{number}</strong> {title}
+              {title}
               <ArrowUpRight size={20} />
             </h2>
             <p>{description}</p>
@@ -124,7 +141,9 @@ export default function Landing() {
           </p>
           <p className="mt-4">
             Estimates are free. Only description extraction uses an LLM. The
-            cost engine calculates every plan from your reviewed inputs.
+            cost engine calculates every plan from your reviewed inputs. Saved
+            reports can be viewed by anyone with the link. Workload names and
+            contact details stay private.
           </p>
         </div>
         <Link href="/analysis/new">

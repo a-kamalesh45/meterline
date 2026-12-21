@@ -47,12 +47,15 @@ export default function LandingNav() {
         {open ? <X /> : <Menu />}
       </button>
       <div id="landing-links" className={styles.links} data-open={open}>
+        <Link href="/dashboard" onClick={close}>
+          Overview
+        </Link>
         <a href="#how-it-works" onClick={close}>
           How it works
         </a>
-        <a href="#methodology" onClick={close}>
-          Methodology
-        </a>
+        <Link href="/analysis/sample" onClick={close}>
+          Sample analysis
+        </Link>
         <Link href="/reports" onClick={close} prefetch={false}>
           Sample reports
         </Link>

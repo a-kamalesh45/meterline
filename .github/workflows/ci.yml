@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --prefix client
+      - run: npm ci --prefix server
+      - run: npm run lint --prefix client
+      - run: npm run lint --prefix server
+      - run: npm run typecheck --prefix client
+      - run: npm run typecheck --prefix server
+      - run: npm test --prefix server

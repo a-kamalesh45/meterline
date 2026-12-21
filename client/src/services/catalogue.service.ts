@@ -13,6 +13,7 @@ const catalogue = z.array(
     }),
     pricingSource: z.url(),
     lastVerified: z.string(),
+    quality: z.record(z.string(), z.string().nullable()).optional(),
     preview: z.boolean(),
   }),
 );

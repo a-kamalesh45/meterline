@@ -16,7 +16,7 @@ export const qualityRequirementSchema = z.enum([
   "cheapest",
 ]);
 
-const workloadSchema = z.object({
+export const workloadSchema = z.object({
   name: z.string().trim().min(1).optional(),
 
   provider: z.string().min(1),

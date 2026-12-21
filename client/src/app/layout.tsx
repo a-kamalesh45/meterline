@@ -21,8 +21,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
-      <body className={geist.className + " " + editorial.variable}>
+    <html lang="en" className={editorial.variable}>
+      <body className={geist.className}>
         <Suspense>
           <Navigation />
         </Suspense>

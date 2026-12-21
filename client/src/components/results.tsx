@@ -1,15 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import {
-  CircleHelp,
-  ChevronDown,
-  SlidersHorizontal,
-  Bookmark,
-  Mail,
-} from "lucide-react";
+import { CircleHelp, ChevronDown, SlidersHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { CombinedReport, SelectedPlan } from "@/components/combined-report";
+import { ReportActions } from "./report-actions";
 import {
   analyze,
   sessionKey,
@@ -88,14 +83,13 @@ export function Results({
             <CombinedReport result={result} />
           </div>
         )}
-        <details className="panel controls">
+        <details className="controls">
           <summary>
             <SlidersHorizontal size={18} /> Optimization settings{" "}
             <span className="caption">
               {modes[input.mode]} · {hitPercent}% cache hits · {routingPercent}%
               routed
             </span>
-            <ChevronDown size={16} />
           </summary>
           <div className="control-grid">
             <div>
@@ -406,6 +400,17 @@ export function Results({
           ))}
         </div>
       </details>
+      {!error && !sample && (
+        <ReportActions
+          key={result.requestId}
+          snapshot={applied}
+          disabled={pending}
+          onSaved={(saved) => {
+            setApplied(saved);
+            sessionStorage.setItem(sessionKey, JSON.stringify(saved));
+          }}
+        />
+      )}
       <div className="line panel pad">
         <div>
           <h2>{sample ? "Run your own analysis" : "Validate the plan"}</h2>
@@ -418,14 +423,6 @@ export function Results({
           <Link className="primary" href="/analysis/new">
             {sample ? "New analysis" : "Adjust workloads"}
           </Link>
-          <button disabled>
-            <Bookmark size={16} />
-            Save · Soon
-          </button>
-          <button disabled>
-            <Mail size={16} />
-            Email · Soon
-          </button>
         </div>
       </div>
     </>

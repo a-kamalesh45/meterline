@@ -1,5 +1,5 @@
-import { useEffect, useRef } from "react";
-import { ArrowRightLeft, Split, Layers, Database } from "lucide-react";
+"use client";
+import { useEffect, useRef, useState } from "react";
 import type { Snapshot } from "@/services/analysis";
 
 const usd = new Intl.NumberFormat("en-US", {
@@ -13,7 +13,6 @@ const labels = {
   routing: "Partial routing",
   batching: "Batch processing",
   caching: "Prompt caching",
-  committedCapacity: "Hypothetical commitment",
 } as const;
 
 const counterFormat = new Intl.NumberFormat("en-US", {
@@ -47,31 +46,31 @@ function Counter({ value }: { value: number }) {
 const actions = [
   [
     "switching",
-    ArrowRightLeft,
     "Switch models",
     "Move eligible traffic to lower-priced models. Test output quality before migration.",
   ],
   [
     "routing",
-    Split,
     "Route simpler requests",
     "Use a smaller model for routine calls. Check classification errors and routing overhead.",
   ],
   [
     "batching",
-    Layers,
     "Queue flexible requests",
     "Send non-urgent calls to batch endpoints. Allow up to 24 hours for completion.",
   ],
   [
     "caching",
-    Database,
     "Reuse shared prompts",
     "Keep repeated instructions first. Check hit rates and storage charges.",
   ],
 ] as const;
 
-export function CombinedReport({ result }: { result: Snapshot["result"] }) {
+export function CombinedReport({
+  result,
+}: {
+  result: Pick<Snapshot["result"], "baseline" | "combined">;
+}) {
   const {
     technical,
     final,
@@ -79,16 +78,13 @@ export function CombinedReport({ result }: { result: Snapshot["result"] }) {
     storage,
     committedCapacityDiscount,
   } = result.combined;
+  const [optimized, setOptimized] = useState(true);
   const current = result.baseline.monthlyCost;
   const stages = (Object.keys(labels) as Array<keyof typeof labels>).reduce(
     (rows, key) => {
       const start = rows.at(-1)?.end ?? current;
       const end =
-        key === "committedCapacity"
-          ? final.monthlyCost
-          : key === "caching"
-            ? technical.monthlyCost
-            : start - contributions[key];
+        key === "caching" ? technical.monthlyCost : start - contributions[key];
       rows.push({ key, start, end });
       return rows;
     },
@@ -99,7 +95,7 @@ export function CombinedReport({ result }: { result: Snapshot["result"] }) {
     ...stages.map((row) => row.end),
     Number.EPSILON,
   );
-  const efficient = technical.monthlySavings <= 0;
+
   const monthly = new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: "USD",
@@ -117,46 +113,80 @@ export function CombinedReport({ result }: { result: Snapshot["result"] }) {
       from: start,
       to: end,
       amount: contributions[key],
-      kind:
-        key === "committedCapacity"
-          ? "contract"
-          : start < end
-            ? "increase"
-            : "saving",
+      kind: start < end ? "increase" : "saving",
     })),
     {
-      label: "With commitment",
+      label: "Optimized spend",
       from: 0,
-      to: final.monthlyCost,
-      amount: final.monthlyCost,
+      to: technical.monthlyCost,
+      amount: technical.monthlyCost,
       kind: "total",
     },
   ];
   return (
     <>
-      <section className="panel statement">
+      <section className="statement">
         <div className="summary-grid">
+          <svg
+            viewBox="0 0 620 360"
+            aria-hidden="true"
+            preserveAspectRatio="none"
+          >
+            {Array.from({ length: 29 }, (_, i) => (
+              <path
+                key={i}
+                fill="none"
+                stroke="currentColor"
+                d={`M${-20 + i * 12} 390 C${390 + i * 4} 220 ${-40 + i * 10} ${
+                  120 + i * 8
+                } 670 ${-80 + i * 8}`}
+              />
+            ))}
+          </svg>
           <div>
-            <p>Potential monthly savings · technical plan</p>
-            <strong>
+            <p>Potential monthly savings</p>
+            <strong className="amount">
               <Counter value={technical.monthlySavings} />
             </strong>
             <p>
-              {technical.savingsPercentage.toFixed(2)}% reduction ·{" "}
+              <b>{technical.savingsPercentage.toFixed(2)}% reduction</b> ·{" "}
               {monthly(technical.annualSavings)} per year
             </p>
           </div>
-          <div>
-            <p>Current monthly spend</p>
-            <strong>
-              <Counter value={current} />
-            </strong>
-          </div>
-          <div>
-            <p>Optimized monthly spend</p>
-            <strong>
-              <Counter value={technical.monthlyCost} />
-            </strong>
+          <div className="compare">
+            <div className="line">
+              {["Current", "Optimized"].map((label, i) => (
+                <button
+                  key={label}
+                  aria-pressed={optimized === !!i}
+                  onClick={() => setOptimized(!!i)}
+                >
+                  {label}
+                  <strong>
+                    <Counter value={i ? technical.monthlyCost : current} />
+                  </strong>
+                </button>
+              ))}
+            </div>
+            <div className="split" aria-hidden>
+              <i
+                style={{
+                  width:
+                    ((optimized ? technical.monthlyCost : current) / scale) *
+                      100 +
+                    "%",
+                }}
+              />
+            </div>
+            <p aria-live="polite">
+              {optimized
+                ? monthly(technical.monthlyCost) +
+                  " remaining · " +
+                  monthly(technical.monthlySavings) +
+                  " saved"
+                : monthly(current) + " before optimization"}{" "}
+              / mo
+            </p>
           </div>
         </div>
         <div className="insights">
@@ -203,7 +233,7 @@ export function CombinedReport({ result }: { result: Snapshot["result"] }) {
               ))}
             </figure>
             <p className="caption">
-              Monthly estimates in USD. Rounding may affect totals.
+              Combined plan in execution order. Rounding may affect totals.
             </p>
           </div>
           <section className="pad actions-list">
@@ -211,9 +241,8 @@ export function CombinedReport({ result }: { result: Snapshot["result"] }) {
             {actions
               .filter(([key]) => contributions[key] !== 0)
               .sort(([a], [b]) => contributions[b] - contributions[a])
-              .map(([key, Icon, title, why]) => (
+              .map(([key, title, why]) => (
                 <div key={key}>
-                  <Icon size={20} />
                   <div>
                     <div className="line">
                       <h3>{title}</h3>
@@ -238,7 +267,14 @@ export function CombinedReport({ result }: { result: Snapshot["result"] }) {
           <div className="scenario">
             <div className="line">
               <h3>Hypothetical Meterline commitment</h3>
-              <strong>{money(final.monthlyCost)}/mo</strong>
+              <strong>
+                Monthly cost with commitment ·{" "}
+                <span>
+                  {final.monthlyCost > 0 && final.monthlyCost < 0.01
+                    ? money(final.monthlyCost)
+                    : monthly(final.monthlyCost)}
+                </span>
+              </strong>
             </div>
             <p>
               Total potential savings of {monthly(final.monthlySavings)}/mo ·{" "}
@@ -246,43 +282,14 @@ export function CombinedReport({ result }: { result: Snapshot["result"] }) {
               {final.savingsPercentage.toFixed(2)}%).
             </p>
             <p>
-              This assumes a {committedCapacityDiscount * 100}% discount on
-              remaining tokens. Storage of {money(storage)}/mo is excluded.
-              Terms and stacking require confirmation.
+              An additional {money(contributions.committedCapacity)}/mo assumes
+              a {committedCapacityDiscount * 100}% discount on remaining tokens.
+              Storage of {money(storage)}/mo is excluded. Terms and stacking
+              require confirmation.
             </p>
           </div>
         </div>
       </section>
-      {final.monthlySavings > 1000 && (
-        <section className="panel pad capacity">
-          <h2>Explore committed capacity with Meterline</h2>
-          <p>
-            Predictable usage could save an additional{" "}
-            {money(contributions.committedCapacity)} per month under this
-            scenario. Confirm volume requirements and terms before committing.
-          </p>
-          <button className="mt-3" disabled>
-            Contact Meterline · Coming soon
-          </button>
-        </section>
-      )}
-      {(efficient || technical.monthlySavings < 50) && (
-        <section className="panel pad">
-          <h2>
-            {efficient
-              ? "No lower-cost technical plan found"
-              : "Estimated savings are below $50 a month"}
-          </h2>
-          <p>
-            {efficient
-              ? "No eligible technical change reduced this estimate. Check any model limitations below."
-              : "Consider migration effort before switching."}
-          </p>
-          <button disabled className="mt-3">
-            Price-drop notifications · Coming soon
-          </button>
-        </section>
-      )}
     </>
   );
 }

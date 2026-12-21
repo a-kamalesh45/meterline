@@ -1,9 +1,10 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { extract, formValues, type Draft } from "@/services/intake";
 import { analyze, sessionKey } from "@/services/analysis";
 import {
+  Controller,
   useForm,
   useFieldArray,
   useWatch,
@@ -11,7 +12,8 @@ import {
 } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { ChevronDown, Trash2, Plus, CircleHelp } from "lucide-react";
+import { ModelSearch, Quantity } from "./studio-controls";
+import { Trash2, Plus, CircleHelp } from "lucide-react";
 import { formSchema, type Workload } from "@/schemas/workload.schema";
 import { getCatalogue, type Catalogue } from "@/services/catalogue.service";
 
@@ -26,9 +28,9 @@ const tasks = {
   "agentic-multi-step": "Agentic / Multi-step",
 } satisfies Record<Workload["taskType"], string>;
 const quality = {
-  frontier: "Frontier",
-  "good-enough": "Good enough",
-  cheapest: "Cheapest",
+  frontier: "Must stay frontier",
+  "good-enough": "Good enough is fine",
+  cheapest: "Cheapest that works",
 } satisfies Record<Workload["qualityRequirement"], string>;
 function options(values: Record<string, string>) {
   return Object.entries(values).map(([id, label]) => (
@@ -93,18 +95,16 @@ const numbers = [
 ] as const;
 
 function Section({
-  expanded,
-  toggle,
   draft,
+  onChoose,
   models,
   form,
   index,
   remove,
 }: {
+  onChoose: () => void;
   models: Catalogue;
   draft?: Draft;
-  expanded: boolean;
-  toggle: () => void;
   form: UseFormReturn<Form>;
   index: number;
   remove?: () => void;
@@ -150,192 +150,249 @@ function Section({
                 : "Enter zero or more.")
         }
       >
-        <input
-          type="number"
-          step="any"
-          placeholder={i >= 3 ? "0–100" : "Required"}
-          {...register(`${path}.${key}`, {
-            setValueAs: (v) => (v === "" ? NaN : Number(v)),
-          })}
+        <Controller
+          name={`${path}.${key}`}
+          control={control}
+          render={({ field }) => (
+            <Quantity
+              field={field}
+              unit={i >= 3 ? "%" : i === 0 ? "calls" : "tokens"}
+            />
+          )}
         />
         {hint(key)}
       </Field>
       {i >= 3 && (
-        <input
-          aria-label={label + " slider"}
-          type="range"
-          min="0"
-          max="100"
-          value={Number.isFinite(row?.[key]) ? row[key] : 0}
-          onChange={(e) =>
-            setValue(`${path}.${key}`, e.target.valueAsNumber, {
-              shouldDirty: true,
-              shouldValidate: true,
-            })
-          }
-        />
+        <>
+          <input
+            aria-label={label + " slider"}
+            type="range"
+            min="0"
+            max="100"
+            value={Number.isFinite(row?.[key]) ? row[key] : 0}
+            onChange={(e) =>
+              setValue(`${path}.${key}`, e.target.valueAsNumber, {
+                shouldDirty: true,
+                shouldValidate: true,
+              })
+            }
+          />
+          <small>
+            {Number.isFinite(row?.[key]) && row[key] >= 0 && row[key] <= 100
+              ? (100 - row[key]).toLocaleString("en-US", {
+                  maximumFractionDigits: 6,
+                }) +
+                "% " +
+                (i === 3 ? "unique input" : "immediate requests")
+              : i === 3
+                ? "Share of input identical across prompts"
+                : "Share of calls that can wait up to 24 hours"}
+          </small>
+        </>
       )}
     </div>
   ));
+
+  const hasVolume =
+    row?.averageInputTokens > 0 && row?.averageOutputTokens >= 0;
+  const share = hasVolume
+    ? (100 * row.averageInputTokens) /
+      (row.averageInputTokens + row.averageOutputTokens)
+    : 0;
   return (
-    <div className="panel relative">
-      {remove && (
-        <button
-          type="button"
-          className="remove"
-          aria-label={"Remove workload " + (index + 1)}
-          onClick={remove}
-        >
-          <Trash2 size={17} />
-        </button>
-      )}
-      <details open={expanded} className="editor">
-        <summary
-          onClick={(event) => {
-            event.preventDefault();
-            toggle();
-          }}
-        >
-          <ChevronDown size={18} />
-          {row?.name?.trim() || "Workload " + (index + 1)}{" "}
-          <span className="caption">
-            {selected?.name}{" "}
-            {row?.requestsPerMonth > 0 &&
-              " · " +
-                row.requestsPerMonth.toLocaleString("en-US") +
-                " calls/mo"}
-          </span>
-          {err && <em>Check fields</em>}
-        </summary>
-        <div className="fields">
-          <h3>Model configuration</h3>
-          <div className="model-fields">
-            <Field label="Workload name (optional)" error={err?.name?.message}>
-              <input
-                placeholder="e.g. Support chat"
-                {...register(`${path}.name`, {
-                  setValueAs: (v) => (v === "" ? undefined : v),
-                })}
-              />
-              {hint("name")}
-            </Field>
-            <div className="two">
-              <Field
-                label="Provider"
-                error={err?.provider && "Select a provider."}
-              >
-                <select
-                  {...register(`${path}.provider`, {
-                    onChange: () => setValue(`${path}.model`, ""),
-                  })}
-                >
-                  <option value="">Select provider</option>
-                  {options(providers)}
-                </select>
-                {hint("provider")}
-              </Field>
-              <Field
-                label="Model"
-                error={err?.model && "Select a matching model."}
-              >
-                <select
-                  {...register(`${path}.model`)}
-                  disabled={!row?.provider}
-                >
-                  <option value="">Select model</option>
-                  {models
-                    .filter((m) => m.provider === row?.provider)
-                    .map((m) => (
-                      <option value={m.id} key={m.id}>
-                        {m.name}
-                        {m.preview ? " (preview)" : ""}
-                      </option>
-                    ))}
-                </select>
-                {hint("model")}
-              </Field>
-            </div>
-          </div>
-          {selected && (
-            <details className="price">
-              <summary>
-                <ChevronDown size={15} />
-                Standard USD per million tokens · $
-                {selected.pricing.standard.input} input / $
-                {selected.pricing.standard.output} output
-              </summary>
-              <a
-                className="action"
-                href={selected.pricingSource}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Provider pricing ↗ · checked {selected.lastVerified}
-              </a>
-            </details>
-          )}
-          {models.some((m) => m.id === row?.model && m.preview) && (
-            <p role="status">
-              Preview model. Stability and availability may change.
-            </p>
-          )}
-          <h3>Monthly usage</h3>
-          <div className="three">{numeric.slice(0, 3)}</div>
-          <h3>Quality & optimization</h3>
-          <div className="two">
-            <Field
-              label="Task type"
-              help="Choose the primary task performed by this workload."
-              error={err?.taskType && "Select a task."}
+    <div className="active-document">
+      <div className="editor">
+        <div className="name-row">
+          <input
+            aria-label="Workload name (optional)"
+            placeholder={"Workload " + (index + 1)}
+            {...register(`${path}.name`, {
+              setValueAs: (v) => (v === "" ? undefined : v),
+            })}
+          />
+          {remove && (
+            <button
+              type="button"
+              aria-label={"Remove workload " + (index + 1)}
+              onClick={remove}
             >
-              <select {...register(`${path}.taskType`)}>
-                <option value="">Select task</option>
-                {options(tasks)}
-              </select>
-              {hint("taskType")}
-            </Field>
-            <Field
-              label="Quality requirement"
-              help="Your desired balance between quality and cost."
-              error={err?.qualityRequirement && "Select a requirement."}
-            >
-              <select {...register(`${path}.qualityRequirement`)}>
-                <option value="">Select quality</option>
-                {options(quality)}
-              </select>
-              {hint("qualityRequirement")}
-            </Field>
-          </div>
-          <details
-            className="advanced"
-            open={
-              !!draft || !!err?.batchEligibleShare || !!err?.repeatedPrefixShare
-            }
-          >
-            <summary>
-              <ChevronDown size={16} /> Prompt reuse & batching{" "}
-              <span className="caption">
-                {Number.isFinite(row?.repeatedPrefixShare) &&
-                Number.isFinite(row?.batchEligibleShare)
-                  ? row.repeatedPrefixShare +
-                    "% · " +
-                    row.batchEligibleShare +
-                    "%"
-                  : "Required"}
-              </span>
-            </summary>
-            <p className="mb-4">
-              Use 0 for unique prompts or for requests that cannot wait.
-            </p>
-            <div className="two">{numeric.slice(3)}</div>
-          </details>
+              <Trash2 size={17} />
+            </button>
+          )}
         </div>
-      </details>
+        {hint("name")}
+        {err?.name && <em role="alert">Enter a name or leave it blank.</em>}
+        <div className="line">
+          <h2>Model</h2>
+          <ModelSearch
+            models={models}
+            choose={(m) => {
+              onChoose();
+              setValue(`${path}.provider`, m.provider, {
+                shouldDirty: true,
+                shouldValidate: true,
+              });
+              setValue(`${path}.model`, m.id, {
+                shouldDirty: true,
+                shouldValidate: true,
+              });
+            }}
+          />
+        </div>
+        <div className="two">
+          <Field label="Provider" error={err?.provider && "Select a provider."}>
+            <select
+              {...register(`${path}.provider`, {
+                onChange: () => setValue(`${path}.model`, ""),
+              })}
+            >
+              <option value="">Select provider</option>
+              {options(providers)}
+            </select>
+            {hint("provider")}
+          </Field>
+          <Field label="Model" error={err?.model && "Select a matching model."}>
+            <select
+              {...register(`${path}.model`)}
+              value={row?.model ?? ""}
+              disabled={!row?.provider}
+            >
+              <option value="">Select model</option>
+              {models
+                .filter((m) => m.provider === row?.provider)
+                .map((m) => (
+                  <option value={m.id} key={m.id}>
+                    {m.name}
+                    {m.preview ? " (preview)" : ""}
+                  </option>
+                ))}
+            </select>
+            {hint("model")}
+          </Field>
+        </div>
+        <h2>Usage</h2>
+        <div className="usage">{numeric.slice(0, 3)}</div>
+        {hasVolume && (
+          <div className="volume">
+            <div aria-hidden>
+              <i style={{ width: share + "%" }} />
+            </div>
+            <small>
+              Tokens per request · {share.toFixed(1)}% input /{" "}
+              {(100 - share).toFixed(1)}% output
+            </small>
+          </div>
+        )}
+        <h2>Task & quality</h2>
+        <Field label="Task type" error={err?.taskType && "Select a task."}>
+          <select {...register(`${path}.taskType`)}>
+            <option value="">Select task</option>
+            {options(tasks)}
+          </select>
+          {hint("taskType")}
+        </Field>
+        <fieldset className="quality">
+          <legend>Quality requirement</legend>
+          {Object.entries(quality).map(([id, label], i) => (
+            <label key={id}>
+              <input
+                type="radio"
+                value={id}
+                {...register(`${path}.qualityRequirement`)}
+              />
+              <span>
+                {label}
+                <small>
+                  {["Leading performance", "Everyday tasks", "Basic tasks"][i]}
+                </small>
+              </span>
+            </label>
+          ))}
+          {hint("qualityRequirement")}
+          {err?.qualityRequirement && (
+            <em role="alert">Select a quality requirement.</em>
+          )}
+        </fieldset>
+        <details className="advanced" open>
+          <summary>Prompt reuse & batching</summary>
+          <p>Enter 0 for unique prompts or requests that cannot wait.</p>
+          <div className="two">{numeric.slice(3)}</div>
+        </details>
+      </div>
+      <aside className="inspector" key={row?.model}>
+        {selected ? (
+          <>
+            <p>{selected.providerName}</p>
+            <h2>{selected.name}</h2>
+            {row.taskType && (
+              <p>
+                {tasks[row.taskType]} ·{" "}
+                {selected.quality?.[row.taskType] ?? "Unrated"}
+              </p>
+            )}
+            {selected.preview && (
+              <p role="status">
+                Preview model. Stability and availability may change.
+              </p>
+            )}
+            <h3>Standard pricing</h3>
+            <p>USD per million tokens</p>
+            <dl>
+              <dt>Input</dt>
+              <dd>${selected.pricing.standard.input}</dd>
+              <dt>Output</dt>
+              <dd>${selected.pricing.standard.output}</dd>
+            </dl>
+            <a
+              className="action"
+              href={selected.pricingSource}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Provider pricing ↗
+            </a>
+            <small>Checked {selected.lastVerified}</small>
+          </>
+        ) : (
+          <>
+            <h2>Model guide</h2>
+            <p>
+              Choose your current model to see its token rates and task quality
+              tier.
+            </p>
+            <button
+              type="button"
+              className="action"
+              onClick={(e) =>
+                e.currentTarget
+                  .closest(".active-document")
+                  ?.querySelector<HTMLButtonElement>(".search-trigger")
+                  ?.click()
+              }
+            >
+              Browse {models.length} models →
+            </button>
+          </>
+        )}
+        <details>
+          <summary>How to count tokens</summary>
+          <p>
+            Include system instructions and context in the input. Use average
+            generated tokens for output, including zero when appropriate.
+          </p>
+        </details>
+      </aside>
     </div>
   );
 }
 
 export default function Workloads() {
+  const search = useSearchParams();
+  return <WorkloadEditor key={search.get("draft") ?? "current"} />;
+}
+
+function WorkloadEditor() {
+  const [saved, setSaved] = useState<boolean>();
   const [expanded, expand] = useState(0);
   const [natural, setNatural] = useState(false);
   const [description, setDescription] = useState("");
@@ -345,12 +402,36 @@ export default function Workloads() {
   const [warnings, setWarnings] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [models, setModels] = useState<Catalogue>();
+  const entryList = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const list = entryList.current;
+    if (!list) return;
+    const reveal = () => {
+      const active = list.querySelector<HTMLElement>('[aria-pressed="true"]');
+      if (!active) return;
+      const rect = active.getBoundingClientRect(),
+        bounds = list.getBoundingClientRect();
+      if (rect.top < bounds.top || rect.bottom > bounds.bottom)
+        list.scrollTop += rect.top - bounds.top;
+      if (rect.left < bounds.left || rect.right > bounds.right)
+        list.scrollLeft += rect.left - bounds.left;
+    };
+    const observer = new ResizeObserver(reveal);
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [expanded, models, natural]);
+
   const [failure, setFailure] = useState("");
   const [attempt, retry] = useState(0);
   const router = useRouter();
   const active = useRef<AbortController | null>(null);
   useEffect(() => () => active.current?.abort(), []);
   const busy = useRef(false);
+  const attemptKey = useRef<{ input: string; requestId: string } | null>(null);
+  useEffect(() => {
+    busy.current = false;
+    attemptKey.current = null;
+  }, []);
   const form = useForm<Form>({
     resolver: zodResolver(formSchema(models ?? [])),
     defaultValues: { workloads: [blank], allowProviderSwitch: false },
@@ -378,6 +459,7 @@ export default function Workloads() {
               draft.workloads.length <= 20
             ) {
               reset(draft);
+              setSaved(true);
             }
           }
         } catch {
@@ -397,7 +479,9 @@ export default function Workloads() {
       callback: ({ values: value }) => {
         try {
           localStorage.setItem("meterline.draft.v1", JSON.stringify(value));
+          setSaved(true);
         } catch {
+          setSaved(false);
           setError("Browser storage is unavailable. Changes may not persist.");
         }
       },
@@ -450,10 +534,17 @@ export default function Workloads() {
     try {
       const controller = new AbortController();
       active.current = controller;
-      const result = await analyze(input, controller.signal);
+      const serialized = JSON.stringify(input);
+      if (attemptKey.current?.input !== serialized)
+        attemptKey.current = {
+          input: serialized,
+          requestId: crypto.randomUUID(),
+        };
+      const result = await analyze(input, controller.signal, {
+        requestId: attemptKey.current.requestId,
+      });
       if (controller.signal.aborted) return;
       sessionStorage.setItem(sessionKey, JSON.stringify({ input, result }));
-      busy.current = false;
       router.push("/analysis/results");
     } catch (e) {
       busy.current = false;
@@ -468,47 +559,24 @@ export default function Workloads() {
     (field) => (field as Workload & { intake?: Draft }).intake,
   );
   const rows = useWatch({ control: form.control, name: "workloads" });
-  const providers = [
-    ...new Set(
-      rows
-        .map(
-          (r) => models?.find((m) => m.provider === r.provider)?.providerName,
-        )
-        .filter(Boolean),
-    ),
-  ];
-  const requests = rows.reduce(
-    (sum, r) =>
-      sum +
-      (Number.isSafeInteger(r.requestsPerMonth) && r.requestsPerMonth > 0
-        ? r.requestsPerMonth
-        : 0),
-    0,
-  );
   const needsReview = sources.some(Boolean);
   return (
     <>
       <div className="tabs">
-        {["Enter workload manually", "Describe your workload"].map(
-          (label, i) => (
-            <button
-              key={label}
-              aria-pressed={natural === !!i}
-              disabled={extracting || form.formState.isSubmitting}
-              onClick={() => setNatural(!!i)}
-            >
-              {label}
-            </button>
-          ),
-        )}
+        {["Manual entry", "Describe your workload"].map((label, i) => (
+          <button
+            key={label}
+            aria-pressed={natural === !!i}
+            disabled={extracting || form.formState.isSubmitting}
+            onClick={() => setNatural(!!i)}
+          >
+            {label}
+          </button>
+        ))}
       </div>
-      <section
-        hidden={!natural}
-        className="panel pad intake"
-        aria-busy={extracting}
-      >
+      <section hidden={!natural} className="intake" aria-busy={extracting}>
         <div className="line mb-4">
-          <h2>Start with a description</h2>
+          <h2>Describe your workload.</h2>
           <div className="flex flex-wrap gap-2">
             {["Support chat", "Document summaries"].map((label, i) => (
               <button
@@ -522,7 +590,7 @@ export default function Workloads() {
                   )
                 }
               >
-                Example · {label}
+                Insert {label}
               </button>
             ))}
           </div>
@@ -532,14 +600,14 @@ export default function Workloads() {
           review each workload before analysis.
         </p>
         <label>
-          Describe your workloads
+          <span className="sr-only">Describe your workloads</span>
           <textarea
-            rows={7}
+            rows={6}
             value={description}
             disabled={extracting}
             maxLength={4000}
             onChange={(event) => setDescription(event.target.value)}
-            placeholder="Include provider, model, monthly volume, typical input and output lengths, and quality needs."
+            placeholder="Our support team handles 100,000 conversations each month…"
           />
         </label>
         <p className="my-4">
@@ -553,7 +621,7 @@ export default function Workloads() {
             onClick={runExtraction}
             disabled={!description.trim() || extracting || !models}
           >
-            {extracting ? "Extracting…" : "Extract workloads"}
+            {extracting ? "Preparing workloads…" : "Extract workloads"}
           </button>
           {intakeError && <em role="alert">{intakeError}</em>}
           {failure && <p role="alert">{failure}</p>}
@@ -594,84 +662,118 @@ export default function Workloads() {
                 requestAnimationFrame(
                   () =>
                     document
-                      .querySelectorAll(".editor")
-                      [first]?.scrollIntoView({ block: "start" }),
+                      .querySelector(".editor")
+                      ?.scrollIntoView({ block: "start" }),
                 );
               }
             })(event)
           }
         >
-          <div>
-            <div className="line mb-4">
-              <h2>Workloads</h2>
-              <p>{fields.length} of 20</p>
-            </div>
-            {needsReview && (
-              <p role="status" className="rate-line mb-4">
-                Draft ready for review. Check inferred values and complete the
-                missing fields.
-              </p>
-            )}
-            {warnings.map((message) => (
-              <p role="status" key={message}>
-                {message}
-              </p>
-            ))}
-            <fieldset
-              disabled={form.formState.isSubmitting}
-              onChange={() => setReviewed(false)}
-            >
-              {fields.map((field, index) => (
-                <Section
-                  expanded={expanded === index}
-                  toggle={() => expand(expanded === index ? -1 : index)}
-                  models={models}
-                  draft={sources[index]}
-                  key={field.id}
-                  index={index}
-                  form={form}
-                  remove={
-                    fields.length > 1
-                      ? () => {
-                          remove(index);
-                          expand(Math.max(0, index - 1));
-                          setReviewed(false);
-                        }
-                      : undefined
-                  }
-                />
-              ))}
+          {needsReview && (
+            <p role="status" className="rate-line mb-4">
+              Draft ready for review. Check inferred values and complete the
+              missing fields.
+            </p>
+          )}
+          {warnings.map((message) => (
+            <p role="status" key={message}>
+              {message}
+            </p>
+          ))}
 
+          <fieldset
+            className="studio"
+            disabled={form.formState.isSubmitting}
+            onChange={() => setReviewed(false)}
+          >
+            <div className="navigator">
+              <div className="line">
+                <h3>Workloads</h3>
+                <small>{fields.length} / 20</small>
+              </div>
+              <div className="entries" ref={entryList}>
+                {fields.map((f, i) => {
+                  const row = rows[i];
+                  const model = models.find((m) => m.id === row?.model);
+                  const incomplete =
+                    sources[i] &&
+                    Object.keys(sources[i]).some(
+                      (k) =>
+                        k !== "name" &&
+                        (!row ||
+                          row[k as keyof Workload] == null ||
+                          row[k as keyof Workload] === "" ||
+                          Number.isNaN(row[k as keyof Workload])),
+                    );
+                  return (
+                    <button
+                      key={f.id}
+                      type="button"
+                      aria-pressed={i === expanded}
+                      onClick={() => expand(i)}
+                    >
+                      {row?.name?.trim() || "Workload " + (i + 1)}
+                      <small>
+                        {model?.name || "Choose model"}
+                        {row?.requestsPerMonth > 0 &&
+                          " · " +
+                            row.requestsPerMonth.toLocaleString("en-US") +
+                            " calls/mo"}
+                      </small>
+                      {(form.formState.errors.workloads?.[i] || incomplete) && (
+                        <em>Check fields</em>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
               <button
+                className="action"
                 type="button"
-                disabled={fields.length >= 20 || form.formState.isSubmitting}
+                disabled={fields.length >= 20}
                 onClick={() => {
                   expand(fields.length);
                   append({ ...blank } as Workload, { shouldFocus: false });
-                  requestAnimationFrame(
-                    () =>
-                      document
-                        .querySelector(".editor[open]")
-                        ?.scrollIntoView({ block: "nearest" }),
-                  );
                   setReviewed(false);
                 }}
               >
                 <Plus size={16} />
                 Add workload
               </button>
-            </fieldset>
-          </div>
-          <section className="panel pad review">
-            <h2>Analysis overview</h2>
-            <dl>
-              <dt>Workloads</dt>
-              <dd>{fields.length}</dd>
-              <dt>Providers</dt>
-              <dd>{providers.join(", ") || "—"}</dd>
-              <dt>Monthly requests</dt>
-              <dd>{requests.toLocaleString("en-US")}</dd>
-            </dl>
+            </div>
+            {fields[expanded] && (
+              <Section
+                onChoose={() => setReviewed(false)}
+                key={fields[expanded].id}
+                index={expanded}
+                form={form}
+                draft={sources[expanded]}
+                models={models}
+                remove={
+                  fields.length > 1
+                    ? () => {
+                        remove(expanded);
+                        expand(Math.max(0, expanded - 1));
+                        setReviewed(false);
+                      }
+                    : undefined
+                }
+              />
+            )}
+          </fieldset>
+          <section className="review">
+            <div>
+              <b>
+                {fields.length} workload{fields.length > 1 ? "s" : ""}
+              </b>
+              <small>
+                {saved === false
+                  ? "Draft unavailable"
+                  : saved
+                    ? "Draft saved in this browser"
+                    : "Draft stays in this browser"}
+              </small>
+            </div>
             <label className="check">
               <input
                 style={{ width: "auto", margin: 0 }}
@@ -680,20 +782,16 @@ export default function Workloads() {
               />{" "}
               Allow switching providers
             </label>
-            <p className="mb-5 mt-1">
-              Compare eligible models across providers.
-            </p>
 
             {needsReview && (
-              <label className="flex items-center gap-2 mb-5">
+              <label className="check">
                 <input
                   type="checkbox"
                   style={{ width: "auto", margin: 0 }}
                   checked={reviewed}
                   onChange={(e) => setReviewed(e.target.checked)}
                 />
-                I reviewed the extracted workloads and checked the inferred
-                values.
+                I reviewed the extracted values.
               </label>
             )}
 
@@ -708,8 +806,14 @@ export default function Workloads() {
                 ? "Analyzing..."
                 : "Analyze workloads"}
             </button>
+            {form.formState.errors.workloads && (
+              <em role="alert">Check the marked workload fields.</em>
+            )}
             {error && <em role="alert">{error}</em>}
-            <p className="mt-4">Drafts are saved in this browser.</p>
+            <small>
+              Analysis saves a shareable report when storage is available. No
+              email required.
+            </small>
           </section>
         </form>
       )}

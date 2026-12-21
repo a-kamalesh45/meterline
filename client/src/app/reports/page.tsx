@@ -3,10 +3,10 @@ import { Title } from "@/components/title";
 export default function Page() {
   return (
     <>
-      <Title name="Reports" />
+      <Title name="Reports" sample={false} />
       <p className="mb-6">
-        Explore example portfolios and compare monthly costs. Personal analyses
-        are not saved here.
+        Explore these examples or open a saved analysis using its shareable
+        link.
       </p>
       <Reports />
     </>

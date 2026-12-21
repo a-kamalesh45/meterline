@@ -2,7 +2,8 @@ import { z } from "zod";
 import { models } from "../data/models.js";
 import { workloadSchema } from "./workload.schema.js";
 
-export const intakeRequest = z.strictObject({ description: z.string().max(4000).trim().min(1) });
+export const intakeRequestSchema = (maxLength: number) =>
+    z.strictObject({ description: z.string().max(maxLength).trim().min(1) });
 
 function field<T extends z.ZodType>(type: T) {
     return z.strictObject({

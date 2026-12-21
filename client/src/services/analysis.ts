@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Workload } from "@/schemas/workload.schema";
 import { request } from "./api";
 
-export const sessionKey = "meterline.analysis.v5";
+export const sessionKey = "meterline.analysis.v6";
 export type AnalysisRequest = {
   workloads: Workload[];
   allowProviderSwitch: boolean;
@@ -11,7 +11,10 @@ export type AnalysisRequest = {
   cacheHitRate: number;
   routingShare: number;
 };
-const totals = z.object({ monthlyCost: z.number(), annualCost: z.number() });
+export const totals = z.object({
+  monthlyCost: z.number(),
+  annualCost: z.number(),
+});
 const rates = z.object({ input: z.number(), output: z.number() });
 const routeModel = z.object({
   provider: z.string(),
@@ -19,12 +22,12 @@ const routeModel = z.object({
   modelName: z.string(),
   qualityTier: z.string().nullable(),
 });
-const stage = totals.extend({
+export const stage = totals.extend({
   monthlySavings: z.number(),
   annualSavings: z.number(),
   savingsPercentage: z.number(),
 });
-const combined = z.object({
+export const combined = z.object({
   tokens: z.number(),
   storage: z.number(),
   technical: stage,
@@ -38,6 +41,11 @@ const combined = z.object({
   }),
 });
 const analysis = z.object({
+  requestId: z.uuidv4(),
+  reportId: z.uuidv4().nullable(),
+  reportUrl: z.url({ protocol: /^https?$/ }).nullish(),
+  storage: z.enum(["saved", "unavailable", "preview"]),
+  revision: z.string(),
   combined: combined.extend({ committedCapacityDiscount: z.number() }),
   baseline: totals,
   modelSwitchSavings: z.object({ monthly: z.number(), annual: z.number() }),
@@ -160,10 +168,16 @@ export type Snapshot = {
   input: AnalysisRequest;
   result: z.infer<typeof analysis>;
 };
-export const analyze = (input: AnalysisRequest, signal?: AbortSignal) =>
+export const analyze = (
+  input: AnalysisRequest,
+  signal?: AbortSignal,
+  options:
+    | { preview: true }
+    | { requestId: string; expectedRevision?: string } = { preview: true },
+) =>
   request("analysis", analysis, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
+    body: JSON.stringify({ ...input, ...options }),
     signal,
   });

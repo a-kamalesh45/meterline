@@ -14,7 +14,8 @@ test("draft, catalogue, live model switching and reranking", async (t) => {
   const openDetails = async (selector) => {
     const summary = page.locator(selector + " > summary").first();
     await summary.waitFor();
-    if (!(await summary.evaluate(el => el.parentElement.open))) await summary.click();
+    if (!(await summary.evaluate((el) => el.parentElement.open)))
+      await summary.click();
   };
   const inspectPlan = async () => {
     await openDetails(".controls");
@@ -34,7 +35,7 @@ test("draft, catalogue, live model switching and reranking", async (t) => {
   await field("provider").selectOption("openai");
   await field("model").selectOption("openai/gpt-6.3-astra");
   await field("taskType").selectOption("chat");
-  await field("qualityRequirement").selectOption("cheapest");
+  await page.getByRole("radio", { name: /Cheapest that works/ }).check();
   await field("requestsPerMonth").fill("1000");
   await field("averageInputTokens").fill("1000");
   await field("averageOutputTokens").fill("200");
@@ -53,7 +54,7 @@ test("draft, catalogue, live model switching and reranking", async (t) => {
   assert.equal(
     await page
       .getByRole("button", { name: /Price-drop notifications/ })
-      .isDisabled(),
+      .isEnabled(),
     true,
   );
   assert.equal(posts.length, 1);
@@ -107,5 +108,8 @@ test("draft, catalogue, live model switching and reranking", async (t) => {
   await field("requestsPerMonth").fill("100000");
   await button("Analyze workloads").click();
   await page.getByText("Explore committed capacity with Meterline").waitFor();
-  assert.equal(await page.getByRole("button", {name:/Contact Meterline/}).isDisabled(),true);
+  assert.equal(
+    await page.getByRole("button", { name: /Request a call/ }).isEnabled(),
+    true,
+  );
 });

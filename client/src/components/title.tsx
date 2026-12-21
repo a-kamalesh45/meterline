@@ -1,5 +1,3 @@
-import Link from "next/link";
-import { Plus } from "lucide-react";
 export function Title({
   name,
   sample = true,
@@ -12,16 +10,10 @@ export function Title({
   return (
     <div className="title">
       <div>
-        {sample && <small>Sample data</small>}
+        {sample && <small>Sample portfolio</small>}
         <h1>{name}</h1>
       </div>
-      {children ??
-        (sample && (
-          <Link className="primary" href="/analysis/new">
-            <Plus size={18} />
-            New analysis
-          </Link>
-        ))}
+      {children}
     </div>
   );
 }
