@@ -45,5 +45,11 @@ Where a row relies on general instruction following, document work or automation
 
 ## Eligibility
 
-Frontier accepts F only. Good-enough accepts F or G. Cheapest accepts F, G or B. U is always excluded for the selected task. The baseline remains available regardless of tier. An empty candidate list means no eligible alternative. No prices are compared and no fallback changes the requirement.
+Frontier accepts F only. Good-enough accepts F or G. Cheapest accepts F, G or B. U is always excluded for the selected task. The baseline remains available regardless of tier. An empty candidate list means no eligible alternative. The [quality filter](server/src/services/quality.service.ts) does not compare prices. The [eligibility checks](server/src/services/cost-engine/eligibility.ts) also account for provider restrictions and token limits. The standalone recommendation list requires a cheaper option.
+
+## Ranking after eligibility
+
+[Ranking](server/src/services/cost-engine/ranking.ts) returns up to three candidates. Cost-first orders by monthly cost. Quality-first orders by task tier. Balanced mode uses `costWeight * savingsRatio + (1 - costWeight) * qualityScore`, with a default weight of 0.5. Frontier scores 1, good 0.5 and basic 0. Ties resolve by cost, then quality, then model ID. These scores encode ordering preferences. They do not measure accuracy.
+
+The [combined planner](server/src/services/cost-engine/combined.ts) considers the eligible set independently of that shortlist. A plan can therefore include a model outside the displayed top three. See [recommendation examples](MODEL_RECOMMENDATIONS.md).
 

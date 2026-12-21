@@ -13,9 +13,20 @@ cd server
 npm test
 ```
 
-## Eight assignment tests
+## Verification status
 
-Vitest runs once and exits. These tests use local catalogue data and Zod schemas. They need no credentials, environment files, network access or running server. Both files live in [server/src/tests](server/src/tests).
+The last recorded full server run passed **158 tests across 11 files**. Server type checking and compilation also passed at that point. The later changes to normalization, field-level validation and sanitized logging have not been rerun. No current frontend build, lint result, browser run or passing CI run is claimed here.
+
+| Earlier check | Result and scope |
+| --- | --- |
+| Live Gemini with isolated PostgreSQL | A 503 retry succeeded. A synthetic 2k monthly request description produced 2,000 and the test ledger settled. |
+| Isolated SQL migration | Preserved example history and holds, enforced a smaller caller cap, accepted exactly $100 and rejected excess. |
+| Hosted Supabase path | Last recorded higher-cap attempt returned `LEDGER_UNAVAILABLE`. Confirm migration and settings before retrying. |
+| Later invalid draft | No field path survived in the initial log. A diagnostic change awaits manual verification. |
+
+## Eight original assignment scenarios
+
+The original six calculation tests and two validation tests are listed below. The current CI selection also includes six Gemini cases. The suite uses simulated provider and database responses and opens a loopback listener for HTTP checks. Both files live in [server/src/tests](server/src/tests).
 
 | Test | File | Expected behavior |
 | --- | --- | --- |
@@ -30,11 +41,11 @@ Vitest runs once and exits. These tests use local catalogue data and Zod schemas
 
 **Double-counting.** With basic quality allowed, the engine can route 400 calls or switch all 2,000 to Luna. A full switch leaves $1 and no separate routing credit. Batch pricing lowers the cost to $0.875. Caching then saves $0.2345. Adding isolated estimates would claim $127.52 against an $80 bill. The test checks the intermediate amounts, the independent final cost of $0.5124 and the sum of contributions against baseline minus final cost.
 
-**LLM validation.** Local objects represent decoded JSON. The tests call the same [extraction schema](server/src/schemas/intake.schema.ts) used after OpenAI returns, then check catalogue membership or rejection by the [analysis schema](server/src/schemas/analysis.schema.ts). They never initialize an OpenAI client.
+**LLM validation.** Local objects represent decoded JSON. The tests call the same [extraction schema](server/src/schemas/intake.schema.ts) used after Gemini returns, then check catalogue membership or rejection by the [analysis schema](server/src/schemas/analysis.schema.ts). The additional tests run the Google SDK against a simulated HTTP response. They cover a successful retry with cache and thinking-token accounting, credential rejection, quota exhaustion, sustained 503, gateway timeout and malformed JSON. They also check that private test strings stay out of the response and logs.
 
 ## Retained regression tests
 
-From `server`, `npm run test:all` discovers the eight tests above and the pre-existing Vitest cases below. The HTTP suite opens a temporary loopback listener. It is separate from the eight offline CI checks. Related parameterized cases are grouped by file.
+From `server`, `npm run test:all` discovers the focused files above and the additional Vitest cases below. The HTTP suite opens a temporary loopback listener. The broader API suite is outside the focused CI selection. Related parameterized cases are grouped by file.
 
 | File under server/src/tests | Behaviors covered |
 | --- | --- |
@@ -48,8 +59,25 @@ From `server`, `npm run test:all` discovers the eight tests above and the pre-ex
 | quality.test.ts | Task coverage per model, task-specific ratings, unavailable tiers, unrated baselines and current-model exclusion. |
 | api.test.ts | Health, CORS, catalogue, complete plans, routing, batching, caching, invalid settings, aggregation, ranking, switching and safe error responses. |
 
-The existing [browser test](client/tests/analysis.test.mjs) checks draft restoration, model selection, reranking and conditional actions. It requires local services and is outside Vitest and CI.
+The existing [browser test](client/tests/analysis.test.mjs) checks draft restoration, model selection, reranking and conditional actions. It requires local services, Chrome and Playwright resolvable by Node. Playwright is not declared in the client package. Run `node --test client/tests/analysis.test.mjs` from the root against a disposable test project. It is outside Vitest and CI.
+
+## Additional commands
+
+From the repository root after installing dependencies, run the following separately from the CI checks.
+
+```sh
+npm run test:all --prefix server
+npm run build --prefix server
+npm run build --prefix client
+```
+
+## Manual verification still needed
+
+1. With a test Supabase project migrated, compare the [README baseline](README.md#try-the-calculation) with structured input. Check a saved snapshot in another browser. Verify generic labels and absence of contact data.
+2. From `server`, `npx tsx src/tests/check-gemini.ts` makes a real request and uses ledger capacity. It expects 2,000 monthly requests. Use a test project and synthetic inputs. This check alone does not exercise browser CORS.
+3. Exercise a missing field, a blank explanation, an unsupported enum, a numeric string and a mismatched provider in controlled fixtures. Confirm invalid drafts are rejected, safe paths appear in logs and the editor remains usable.
+4. Verify email only with a controlled recipient. Distinguish saved lead, accepted send and inbox delivery. See [deployment checks](DEPLOYMENT.md).
 
 ## GitHub Actions
 
-[CI](.github/workflows/ci.yml) runs on every push to `main` and pull request targeting `main`. A single Ubuntu job installs both lockfiles with Node.js 22, lints and type-checks both packages, then runs the eight tests. A failed command fails the job. No deployment or production secrets are configured. Open **Actions → CI** and check the run for the submitted commit.
+[CI](.github/workflows/ci.yml) runs on every push to `main` and pull request targeting `main`. A single Ubuntu job installs both lockfiles with Node.js 22, lints and type-checks both packages, then runs the two focused server files. A failed command fails the job. No deployment or production secrets are configured. Open **Actions → CI** and check the run for the submitted commit.

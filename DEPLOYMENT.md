@@ -1,5 +1,7 @@
 # Meterline phases 9–11
 
+Both projects run on Vercel. Use the [two-project deployment guide](README.md#deploy) for the current entry points and origins. Older hosting comments in the environment examples are historical.
+
 ## Install and migrate
 
 Use Node 22 and run `npm ci` in both server and client. The server already declares Resend 6.50.0. To add it separately to a checkout missing the dependency, run `npm install resend@6.50.0` inside server. No new runtime dependency is necessary.

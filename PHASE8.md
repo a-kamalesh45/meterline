@@ -1,5 +1,7 @@
 # Report snapshots and lead capture
 
+> Historical phase notes. Current setup uses [Gemini and two Vercel projects](DEPLOYMENT.md). Phase 10 added an allowlisted public report endpoint.
+
 ## Setup
 
 1. On an existing Meterline database, run [server/database/phase8.sql](server/database/phase8.sql) once in the Supabase SQL Editor as the schema owner. A fresh project needs the original [schema.sql](server/database/schema.sql) first. Do not rerun schema.sql on an existing project. Intake still uses its own migration.

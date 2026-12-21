@@ -10,11 +10,6 @@ function field<T extends z.ZodType>(type: T) {
         value: type.nullable(),
         provenance: z.enum(["provided", "inferred", "missing"]),
         explanation: z.string().trim().min(1).max(250).nullable()
-    }).superRefine((field, ctx) => {
-        if ((field.value === null) !== (field.provenance === "missing"))
-            ctx.addIssue({ code: "custom", path: ["value"], message: "Only missing fields must have a null value." });
-        if ((field.explanation !== null) !== (field.provenance === "inferred"))
-            ctx.addIssue({ code: "custom", path: ["explanation"], message: "Only inferred fields require an explanation. Otherwise use null." });
     });
 }
 
@@ -30,6 +25,13 @@ const draft = z.strictObject({
     qualityRequirement: field(w.qualityRequirement),
     repeatedPrefixShare: field(w.repeatedPrefixShare),
     batchEligibleShare: field(w.batchEligibleShare)
+}).superRefine((draft, ctx) => {
+    for (const [key, field] of Object.entries(draft)) {
+        if ((field.value === null) !== (field.provenance === "missing"))
+            ctx.addIssue({ code: "custom", path: [key, "value"], message: "Only missing fields must have a null value." });
+        if ((field.explanation !== null) !== (field.provenance === "inferred"))
+            ctx.addIssue({ code: "custom", path: [key, "explanation"], message: "Only inferred fields require an explanation. Otherwise use null." });
+    }
 }).refine(d => !d.model.value || models.some(m =>
     m.id === d.model.value && m.provider === d.provider.value), {
     path: ["provider", "value"],

@@ -2,7 +2,7 @@
 
 Research date: 2026-12-20. Verify the rates against the official pages again during the submission week. All token rates are USD per million billable text tokens, unless noted. Standard rates are uncached and exclude optional tools, speed tiers, taxes, regional surcharges and discounts negotiated by customers. Model categories are approved catalogue proposals, separate from task-specific quality.
 
-No actual API calls or billing were tested. This data is derived from the official documentation research in the project conversation. The code does not implement any cost or recommendation algorithm.
+This snapshot comes from prior documentation research. The linked prices have not been checked against invoices or refreshed during submission preparation. Use [models.ts](server/src/data/models.ts) for the rates actually loaded by the [cost engine](server/src/services/cost-engine) and [batch policies](server/src/data/batch-policies.ts) for compatibility. The Gemini API used for text entry has [separate accounting](PROMPTS.md). Its live diagnostics do not validate this catalogue.
 
 ## Standard and batch prices
 
@@ -248,4 +248,4 @@ total falls from $16 to $14, saving $2 per month or $24 per year (12.5%).
 - The current workload schema gives average input/output tokens, repeated-prefix share and batch eligibility. It does not provide actual cache hits, cache writes, time-of-day volume, or the distribution of prompt lengths. Real savings depend on those values.
 - Standard prices are a baseline estimate. Automatic caching may already lower a customer's actual bill.
 - Future effective prices, regional/speed tier pricing, storage, long-context thresholds and off-peak traffic need explicit handling. Do not silently apply unverified discounts or combine incompatible levers.
-- The category labels are model lineup proposals. Each task-specific quality rating remains unassigned until public evidence is documented in MODEL_TIERS.md.
+- The category labels are model lineup proposals. Task ratings and explicit unknowns are documented in [MODEL_TIERS.md](MODEL_TIERS.md).
