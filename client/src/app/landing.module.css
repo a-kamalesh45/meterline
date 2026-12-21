@@ -1,8 +1,8 @@
-main:has(.sheet) {
+main:has(.sheet:not([style*="display: none"])) {
   margin: 0;
   padding: 0;
 }
-:global(.wrap):has(.sheet) {
+:global(.wrap):has(.sheet:not([style*="display: none"])) {
   max-width: none;
 }
 .sheet {

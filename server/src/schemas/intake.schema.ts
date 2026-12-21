@@ -10,6 +10,11 @@ function field<T extends z.ZodType>(type: T) {
         value: type.nullable(),
         provenance: z.enum(["provided", "inferred", "missing"]),
         explanation: z.string().trim().min(1).max(250).nullable()
+    }).superRefine((field, ctx) => {
+        if ((field.value === null) !== (field.provenance === "missing"))
+            ctx.addIssue({ code: "custom", path: ["value"], message: "Only missing fields must have a null value." });
+        if ((field.explanation !== null) !== (field.provenance === "inferred"))
+            ctx.addIssue({ code: "custom", path: ["explanation"], message: "Only inferred fields require an explanation. Otherwise use null." });
     });
 }
 
@@ -25,10 +30,15 @@ const draft = z.strictObject({
     qualityRequirement: field(w.qualityRequirement),
     repeatedPrefixShare: field(w.repeatedPrefixShare),
     batchEligibleShare: field(w.batchEligibleShare)
-}).refine(d => Object.values(d).every(f =>
-    (f.value === null) === (f.provenance === "missing") &&
-    (f.explanation !== null) === (f.provenance === "inferred")
-)).refine(d => !d.model.value || models.some(m =>
-    m.id === d.model.value && m.provider === d.provider.value));
+}).refine(d => !d.model.value || models.some(m =>
+    m.id === d.model.value && m.provider === d.provider.value), {
+    path: ["provider", "value"],
+    message: "Provider must match the selected catalogue model."
+});
 
-export const extraction = z.strictObject({ workloads: z.array(draft).max(20) });
+export const extraction = z.strictObject({ workloads: z.array(draft).max(20) }).describe(
+    "Return at most 20 workloads with every field present. Missing fields use null value and null explanation. " +
+    "Provided and inferred fields require a non-null value. Only inferred fields have a nonblank explanation (1-250 characters). " +
+    "Use null for all other explanations. Use exact enum values and the provider matching the model ID. " +
+    "Use JSON numbers for counts and shares. Monthly requests are positive integers, input tokens positive, output tokens nonnegative and shares between 0 and 1."
+);

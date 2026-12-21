@@ -34,7 +34,7 @@ body {
 html {
   scroll-padding-top: 100px;
 }
-.wrap:not(:has(> .landing)) {
+.wrap:not(:has(> .landing:not([style*="display: none"]))) {
   margin: 0 var(--edge);
   padding: var(--gap) 0 var(--space);
 }
@@ -466,7 +466,7 @@ body:has(dialog[open]) {
     left: auto;
     right: -32px;
   }
-  .wrap:not(:has(> .landing)) {
+  .wrap:not(:has(> .landing:not([style*="display: none"]))) {
     overflow-wrap: anywhere;
   }
 }

@@ -1,4 +1,4 @@
-.wrap:has(.workspace, .intake) > .title {
+.wrap:has(> :not([style*="display: none"]):is(.workspace, .intake), > :not([style*="display: none"]) :is(.workspace, .intake)) > .title {
   margin-bottom: 12px;
 }
 .workspace {
@@ -215,10 +215,10 @@
 .review .check {
   min-height: 40px;
 }
-.wrap:has(.workspace) {
+.wrap:has(> :not([style*="display: none"]):is(.workspace), > :not([style*="display: none"]) .workspace) {
   padding-bottom: 0;
 }
-html:has(.workspace) {
+html:has(.wrap > :not([style*="display: none"]):is(.workspace), .wrap > :not([style*="display: none"]) .workspace) {
   scroll-padding-bottom: 190px;
 }
 .intake {

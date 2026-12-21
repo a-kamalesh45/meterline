@@ -31,11 +31,11 @@ const envSchema = z
         EMAIL_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(3),
         SUPABASE_URL: z.string().url(),
         SUPABASE_SECRET_KEY: z.string().min(1),
-        OPENAI_API_KEY: z.string().min(1),
-        OPENAI_MODEL: z.string().min(1),
+        GEMINI_API_KEY: z.string().trim().regex(/^\S+$/),
+        GEMINI_MODEL: z.string().trim().min(1).default("gemini-3.1-flash-lite"),
         DAILY_LLM_BUDGET_USD: z
             .string()
-            .regex(/^(?:[0-4](?:\.\d{1,6})?|5(?:\.0{1,6})?)$/)
+            .regex(/^(?:(?:0|[1-9]\d?)(?:\.\d{1,6})?|100(?:\.0{1,6})?)$/)
             .refine((value) => Number(value) > 0)
             .default("5"),
         INTAKE_MAX_LENGTH: z.coerce.number().int().min(1).max(4000).default(4000),

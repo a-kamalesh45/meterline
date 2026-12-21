@@ -11,6 +11,7 @@ Stop writes from older API versions. Apply only missing scripts, once each, as t
 3. [phase8.sql](server/database/phase8.sql) adds public IDs and immutable report snapshots.
 4. [phase9.sql](server/database/phase9.sql) adds email state and two server-only RPCs. No historical sends.
 5. [phase11.sql](server/database/phase11.sql) retains balances and existing holds, retires the earlier spend RPC grants, adds settlement history and persistent counters. Phase 10 needs no migration.
+6. [intake-budget-100.sql](server/database/intake-budget-100.sql) raises the database ceiling to $100. Apply before configuring a test allowance over $5. It preserves historical usage and pending holds.
 
 Start Express and rebuild Next.js after configuring both environments. Use the same UTC budget, model, pricing, rate limits and hash secret on all instances. Do not run old API builds after migration.
 
@@ -23,8 +24,9 @@ Copy only missing settings from [server/.env.example](server/.env.example) and [
 | CLIENT_URL | Public frontend origin, e.g. https://meterline.example.com. Express uses this for CORS and builds the same canonical URL for email, sharing and social metadata. |
 | NEXT_PUBLIC_API_URL | Express origin without /api. Must be reachable from both Next.js and the browser. |
 | SUPABASE_URL, SUPABASE_SECRET_KEY | Server-only project URL and backend key, with service_role access. |
-| OPENAI_API_KEY, OPENAI_MODEL | Dedicated standard global text billing key and gpt-5.4-mini or gpt-5.4-mini-2026-03-17. |
-| DAILY_LLM_BUDGET_USD | Positive decimal up to 5 inclusive, maximum six fractional digits. Default 5. |
+| GEMINI_API_KEY | Server-only Gemini Developer API key from Google AI Studio. Use a free-tier project for free quota. |
+| GEMINI_MODEL | Defaults to gemini-3.1-flash-lite, the only model priced for intake. |
+| DAILY_LLM_BUDGET_USD | Positive decimal up to 100 inclusive, maximum six fractional digits. Default 5. Set 100 only on test servers and redeploy. |
 | INTAKE_MAX_LENGTH, INTAKE_MAX_OUTPUT_TOKENS | Defaults 4000 and 16384. Server input may be lowered. Output range 8192–32768. |
 | INTAKE_PER_MINUTE, INTAKE_PER_DAY | Defaults 5 and 30 per IP. |
 | LEADS_PER_TEN_MINUTES, LEADS_PER_DAY | Defaults 5 and 20 per IP across all intents, including retries. |
@@ -80,6 +82,12 @@ A public UUID is a bearer link. Anyone with it can see costs, volumes, token cou
 
 The page uses [Next metadata](https://nextjs.org/docs/app/api-reference/functions/generate-metadata) and [ImageResponse](https://nextjs.org/docs/app/api-reference/functions/image-response). Do not block social crawlers in robots.txt or at the gateway. Noindex discourages search indexing but cannot prevent copying or third-party caching. The API and metadata avoid indexing and page referrers. Share actions use the configured canonical URL. Finalize revised previews before sharing. Recreating copies sanitized workload inputs and the provider preference into the editor after confirmation if a draft exists. It never changes the source snapshot. New calculations use current catalogue entries and the usual editor defaults.
 
+## Gemini verification
+
+Set both Gemini variables in the Vercel server project and redeploy. Keep the Node.js runtime and allow time for the IP check plus the 15-second extraction deadline. Google may use free-tier content to improve its products. Avoid sensitive descriptions. See [Gemini pricing and data use](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.1-flash-lite).
+
+From the configured server directory, run `npx tsx src/tests/check-gemini.ts` for a synthetic live extraction. This uses quota and the Supabase intake ledger. A provider 429 returns PROVIDER_QUOTA. Structured entry remains available during failures.
+
 ## Fixed windows and budget
 
 PostgreSQL locks one api_windows row per scope, hashed address and UTC date. It increments the short and daily counters together. Fixed windows allow a burst on either side of a boundary. The lower lead frequency limits unwanted mail while intake allows a few prompt corrections. Invalid requests can count against limits. Only exact normalized IPs are counted. NAT can group users and rotating IPs can evade individual limits. A rejected request returns 429 with Retry-After and error.retryAfter. Counter outages fail closed with 503. Use a database-owner maintenance task weekly or manually:
@@ -88,11 +96,11 @@ PostgreSQL locks one api_windows row per scope, hashed address and UTC date. It 
 delete from public.api_windows where utc_day < (now() at time zone 'UTC')::date - 2;
 ```
 
-Never run this cleanup against intake_holds or llm_usage. [Intake pricing](PROMPTS.md) is maintained independently of the analysis catalogue. The entire 400,000-token context bounds all prompts, schema, request formatting and description. Another 16,384 output tokens by default include reasoning. Integer math rounds up to microdollars before the RPC. SQL stores exact NUMERIC amounts. A row lock and the original table check enforce spent plus reserved at or below $5. A smaller configured budget also applies. The default maximum reservation is $0.373728, so some remaining balance may be unusable.
+Never run this cleanup against intake_holds or llm_usage. [Intake pricing](PROMPTS.md) is maintained independently of the analysis catalogue. The entire 1,048,576-token context bounds all prompts, schema, request formatting and description. Another 16,384 output tokens by default include reasoning. Integer math rounds up to microdollars before the RPC. SQL stores exact NUMERIC amounts. A row lock and the table check enforce spent plus reserved at or below $100. A smaller configured budget also applies. The default maximum reservation is $0.286720, so some remaining balance may be unusable.
 
-A valid reservation UUID must exist before the SDK call. The SDK makes no automatic retries. Usage settles once, even for refusals or truncated responses. Cached input is billed separately where reported, and reasoning is recorded as part of output. The same transaction releases only the difference and records usage and charge. Invalid or missing usage, crashes and ambiguous failures retain the full reservation. A lost settlement response can also mean settlement already committed. Check the ledger before taking any operational action.
+A valid reservation UUID must exist before the SDK call. SDK retries are disabled. The service retries only explicit HTTP 503 responses up to twice with exponential backoff and jitter within the same deadline and reservation. [Google counts these errors against quota without billing tokens](https://ai.google.dev/gemini-api/docs/billing#am-i-charged-for-failed-requests). Exhausted retries retain the hold. Usage settles once, even for refusals or truncated responses. Cached input is billed separately where reported, and reasoning is recorded as part of output. The same transaction releases only the difference and records usage and charge. Invalid or missing usage, crashes and ambiguous failures retain the full reservation. A lost settlement response can also mean settlement already committed. Check the ledger before taking any operational action.
 
-The authoritative day is the PostgreSQL UTC reservation date. The final minute of the day is closed to new reservations, longer than the 15-second call deadline. A late result settles the original date. There is no carry-forward of unused allowance or automatic release of prior holds. Provider invoice timestamps can differ from application reservation dates. The guarantee assumes a dedicated key used only here, a common ledger, correct clocks, supported standard global text rates, no optional tools, regional surcharges, priority pricing, third-party usage or hidden retries. Review rates before changing model or billing arrangements. Unknown models fail closed. The budget covers OpenAI intake only. Manual analysis remains available even when persistence fails.
+The authoritative day is the PostgreSQL UTC reservation date. The final minute of the day is closed to new reservations, longer than the 15-second call deadline. A late result settles the original date. There is no carry-forward of unused allowance or automatic release of prior holds. Provider invoice timestamps can differ from application reservation dates. The guarantee assumes a dedicated key used only here, a common ledger, correct clocks, supported standard global text rates, no optional tools, regional surcharges, priority pricing, third-party usage or hidden retries. Review rates before changing model or billing arrangements. Unknown models fail closed. The budget covers Gemini intake only. Manual analysis remains available even when persistence fails.
 
 ## Manual verification
 
@@ -101,4 +109,4 @@ The authoritative day is the PostgreSQL UTC reservation date. The final minute o
 3. Copy and share a saved link. Check a social crawler’s HTML, noindex, canonical and image URL. Open /og and verify dimensions and figures. Test from a reachable deployed origin.
 4. Request an email using an authorized test inbox. Verify the link opens the same report. Repeat, then try concurrent submissions. Inspect one lead, attempts and provider ID. Try a rejection or timeout in staging and verify the cooldown. Confirm other intents send nothing.
 5. In staging exercise five short-window requests and a sixth rejection. Restart the API and verify the counters remain. Lower the daily limits to test UTC rejection independently.
-6. Set the intake budget to 0.10 in staging. Verify BUDGET_FULL without any provider call. Restore 5, verify usage reconciliation and compare concurrent reservations against the ledger check. Never clear live holds to test. Test a missing ledger or network outage and verify the manual editor still works.
+6. Set the intake budget to 0.10 in staging. Verify BUDGET_FULL without any provider call. Restore the configured allowance, verify usage reconciliation and compare concurrent reservations against the ledger check. Never clear live holds to test. Test a missing ledger or network outage and verify the manual editor still works.

@@ -17,6 +17,8 @@ const nextConfig: NextConfig = {
 };
 
 export default function config(phase: string): NextConfig {
+  // next typegen also loads the build phase, but emits no application bundle.
+  if (process.argv[2] === "typegen") return nextConfig;
   const production = phase === PHASE_PRODUCTION_BUILD;
   const raw = process.env.NEXT_PUBLIC_API_URL;
   if (!raw && production) throw new Error("Set NEXT_PUBLIC_API_URL before building.");

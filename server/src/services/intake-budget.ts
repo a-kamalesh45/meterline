@@ -2,12 +2,11 @@ import { z } from "zod";
 import { env } from "../config/env.js";
 
 // Standard text pricing in nanodollars per token. See PROMPTS.md before changing.
-const models = new Set(["gpt-5.4-mini", "gpt-5.4-mini-2026-03-17"]);
-const context = 400_000;
+const context = 1_048_576;
 export const outputLimit = env.INTAKE_MAX_OUTPUT_TOKENS;
 
 function micro(input: number, output: number, cached = 0) {
-    const nano = BigInt(input - cached) * 750n + BigInt(cached) * 75n + BigInt(output) * 4500n;
+    const nano = BigInt(input - cached) * 250n + BigInt(cached) * 25n + BigInt(output) * 1500n;
     return Number((nano + 999n) / 1000n);
 }
 
@@ -20,7 +19,7 @@ export class BudgetError extends Error {
 }
 
 export async function reserve(signal: AbortSignal) {
-    if (!models.has(env.OPENAI_MODEL)) throw new BudgetError("UNPRICED");
+    if (env.GEMINI_MODEL !== "gemini-3.1-flash-lite") throw new BudgetError("UNPRICED");
     const { supabase } = await import("../config/supabase.js");
     const [whole, fraction = ""] = env.DAILY_LLM_BUDGET_USD.split(".");
     const cap = Number(whole + fraction.padEnd(6, "0"));
@@ -29,7 +28,7 @@ export async function reserve(signal: AbortSignal) {
         .rpc("reserve_llm", {
             p_micro: micro(context, outputLimit),
             p_cap: cap,
-            p_model: env.OPENAI_MODEL,
+            p_model: env.GEMINI_MODEL,
         })
         .abortSignal(signal);
     if (error) throw new BudgetError();
@@ -42,33 +41,28 @@ export async function reserve(signal: AbortSignal) {
 
 const tokens = z.number().int().nonnegative();
 const usageSchema = z.object({
-    input_tokens: tokens.positive().max(context),
-    output_tokens: tokens.max(outputLimit),
-    total_tokens: tokens,
-    input_tokens_details: z.object({ cached_tokens: tokens }).optional(),
-    output_tokens_details: z.object({ reasoning_tokens: tokens }).optional(),
+    promptTokenCount: tokens.positive().max(context),
+    candidatesTokenCount: tokens.default(0),
+    thoughtsTokenCount: tokens.default(0),
+    cachedContentTokenCount: tokens.default(0),
+    totalTokenCount: tokens,
 });
 export async function settle(ticket: string, usage: unknown, signal: AbortSignal) {
     const { supabase } = await import("../config/supabase.js");
     const parsed = usageSchema.safeParse(usage);
     if (!parsed.success) throw new BudgetError();
-    const u = parsed.data;
-    const cached = u.input_tokens_details?.cached_tokens ?? 0;
-    const reasoning = u.output_tokens_details?.reasoning_tokens ?? 0;
-    // Output usage includes reasoning. Missing cache detail is billed as uncached.
-    if (
-        u.input_tokens + u.output_tokens !== u.total_tokens ||
-        cached > u.input_tokens ||
-        reasoning > u.output_tokens
-    )
+    const { promptTokenCount: input, candidatesTokenCount, thoughtsTokenCount: reasoning,
+        cachedContentTokenCount: cached, totalTokenCount } = parsed.data;
+    const output = candidatesTokenCount + reasoning;
+    if (input + output !== totalTokenCount || cached > input || output > outputLimit)
         throw new BudgetError();
     const { data, error } = await supabase
         .rpc("settle_llm", {
             p_ticket: ticket,
-            p_micro: micro(u.input_tokens, u.output_tokens, cached),
-            p_input: u.input_tokens,
+            p_micro: micro(input, output, cached),
+            p_input: input,
             p_cached: cached,
-            p_output: u.output_tokens,
+            p_output: output,
             p_reasoning: reasoning,
         })
         .abortSignal(signal);
