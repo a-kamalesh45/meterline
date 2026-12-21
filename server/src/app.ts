@@ -1,6 +1,9 @@
 import express, { type ErrorRequestHandler } from "express";
 import cors from "cors";
-import helmet from "helmet";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const helmet = require("helmet");
 import { env } from "./config/env.js";
 import { api } from "./routes/api.routes.js";
 
